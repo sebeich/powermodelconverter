@@ -81,7 +81,6 @@ Use those reports when you need the exact signed-off route matrix. The README st
 
 If your goal is simpler and more operational, use the `Quickstart` and `User Workflow` sections first. Those are the shortest path from one source file to one validated exported artifact.
 
-
 When you want the actual result numbers:
 
 - open [validation_report.html](docs/validation_report.html) and read the `Balanced Precision`, `Unbalanced Precision`, and `Route Details` tables
@@ -246,7 +245,7 @@ Because the current repository is mounted into the container, users can point at
 
 The Docker wrapper also bind-mounts the host directories passed via `--source` and `--output`, and it runs the container as your current host user so translated files come back on disk with normal ownership. Your input model does not need to live inside this repository.
 
-The Docker wrapper also keeps the paper-validation path available without requiring local tooling:
+The Docker wrapper also keeps the validation path available without requiring local tooling:
 
 ```bash
 ./scripts/pmc-docker.sh test
@@ -394,7 +393,7 @@ The maintainer-oriented command is still `validate`. It fans out into the curren
   --source validation_cases/native/matpower/case9.m
 ```
 
-For paper-grade regression checks inside the pinned runtime, the same container can also run:
+For regression checks inside the pinned runtime, the same container can also run:
 
 ```bash
 ./scripts/pmc-docker.sh report
@@ -412,17 +411,6 @@ For day-to-day use, the practical reading is:
 3. check the slack mismatch to see whether the overall power balance stayed consistent
 4. check the voltage mismatch to see whether the solved state was preserved bus by bus, or phase by phase for unbalanced cases
 5. consult [validation_report.html](docs/validation_report.html) when you need the maintained signed-off routes and measured precision
-
-## Research Examples
-
-The repo also carries a set of documented research-style example workflows that sit above the single-route `translate` command. They cover:
-
-- convex OPF benchmarking after `pandapower -> powermodels`
-- OpenDSS feeder planning after `opendss -> pandapower -> pypsa`
-- CGMES to `powermodelsdistribution` interface studies
-- conceptual TSO-DSO merge experiments
-- PyPSA-Eur island cross-tool checks
-
 
 ## CLI Output
 
