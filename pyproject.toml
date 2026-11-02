@@ -24,6 +24,13 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = []
+# Optional optimization stack: Pyomo with HiGHS for MILP workflows. NLP workflows
+# additionally need an `ipopt` executable on PATH; it is not pip-installable.
+reproduction = [
+  "highspy>=1.7",
+  "pyomo>=6.7",
+  "xlrd>=2.0",
+]
 ding0 = [
   "egoio>=0.4.8",
   "geopy>=2.1",
