@@ -57,3 +57,4 @@ src/powermodelconverter/data/exports/*.pandapower_all_islands/
 # Legacy generated sample derivatives.
 src/powermodelconverter/data/samples/**/*.pypsa.nc
 src/powermodelconverter/data/samples/**/*.pandapower-split.json
+
