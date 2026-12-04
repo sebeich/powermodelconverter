@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 from pandapower.converter.matpower.to_mpc import to_mpc
 
+from powermodelconverter.core.angle_limits import apply_to_mpc
 from powermodelconverter.core.contracts import ExportAdapter
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.core.model import CanonicalCase
@@ -31,6 +32,7 @@ def export_matpower(case: CanonicalCase, output_path: str | Path, **kwargs: Any)
     # asymmetric pi whose asymmetry the 13-column branch matrix cannot hold.
     export_kwargs = {"init": "results", "trafo_model": "pi", **kwargs}
     mpc = to_mpc(net, **export_kwargs)["mpc"]
+    apply_to_mpc(mpc, net)  # branch angle limits carried from the source
     path.write_text(_serialize_matpower_case(path.stem, mpc))
     return path
 

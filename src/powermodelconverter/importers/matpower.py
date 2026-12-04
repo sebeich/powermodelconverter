@@ -9,6 +9,7 @@ import pandapower as pp
 from pandapower.converter.matpower.from_mpc import _m2ppc
 from pandapower.converter.pypower.from_ppc import _branch_to_which, from_ppc
 
+from powermodelconverter.core.angle_limits import carry_from_ppc
 from powermodelconverter.core.contracts import ImportAdapter
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.core.model import CanonicalCase
@@ -53,6 +54,7 @@ def _from_matpower_file(path: Path, **kwargs: Any):
     f_hz = kwargs.pop("f_hz", 50)
     ppc = _m2ppc(str(path))
     net = from_ppc(ppc, f_hz=f_hz, **kwargs)
+    carry_from_ppc(net, ppc)  # branch angle limits, which pandapower does not store
     if "tap_side" not in kwargs and len(net.trafo):
         sides = matpower_tap_sides(ppc)
         trafo_order = net.trafo.index[: len(sides)]

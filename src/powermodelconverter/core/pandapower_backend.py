@@ -11,6 +11,7 @@ import pandapower as pp
 from pandapower.auxiliary import LoadflowNotConverged
 from pandapower.converter.pandamodels.to_pm import convert_pp_to_pm
 
+from powermodelconverter.core.angle_limits import apply_to_powermodels
 from powermodelconverter.core.model import CanonicalCase
 from powermodelconverter.core.pandapower_compat import additive_bus_shunts
 
@@ -268,6 +269,7 @@ class PandapowerAdapter:
                 if "min_vm_pu" in net.bus.columns:
                     bus["vmin"] = float(net.bus.at[bus_idx, "min_vm_pu"])
 
+        apply_to_powermodels(data, net)  # branch angle limits carried from the source
         path.write_text(json.dumps(data, indent=4, sort_keys=True))
 
     def _normalize_powermodels_cost(self, gen: dict[str, Any], base_mva: float) -> None:
