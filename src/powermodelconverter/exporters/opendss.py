@@ -9,7 +9,11 @@ import pandas as pd
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.core.model import CanonicalCase
 from powermodelconverter.core.registry import register_target_routes
-from powermodelconverter.exporters.dss_common import shunt_dss_lines, transformer_dss_percentages
+from powermodelconverter.exporters.dss_common import (
+    shunt_dss_lines,
+    transformer_dss_percentages,
+    transformer_winding_taps,
+)
 from powermodelconverter.validation.tolerances import BALANCED_TOLERANCES
 
 
@@ -70,6 +74,7 @@ class OpenDSSExportAdapter:
             )
             r_each = max(float(row.vkr_percent) / 2.0, 0.0)
             x_percent, noloadloss, imag = transformer_dss_percentages(row)
+            tap_hv, tap_lv = transformer_winding_taps(row)
             lines.extend(
                 [
                     # ppm_antifloat=0: OpenDSS otherwise adds a 1 ppm capacitance to
@@ -77,9 +82,9 @@ class OpenDSSExportAdapter:
                     f"New Transformer.{name} phases=3 windings=2 XHL={x_percent:.12g} "
                     f"%noloadloss={noloadloss:.12g} %imag={imag:.12g} ppm_antifloat=0",
                     f"~ wdg=1 bus={hv_bus_name} conn={hv_conn} kv={float(row.vn_hv_kv):.12g} "
-                    f"kva={float(row.sn_mva) * 1000.0:.12g} %r={r_each:.12g}",
+                    f"kva={float(row.sn_mva) * 1000.0:.12g} %r={r_each:.12g} tap={tap_hv:.12g}",
                     f"~ wdg=2 bus={lv_bus_name} conn={lv_conn} kv={float(row.vn_lv_kv):.12g} "
-                    f"kva={float(row.sn_mva) * 1000.0:.12g} %r={r_each:.12g}",
+                    f"kva={float(row.sn_mva) * 1000.0:.12g} %r={r_each:.12g} tap={tap_lv:.12g}",
                     "",
                 ]
             )

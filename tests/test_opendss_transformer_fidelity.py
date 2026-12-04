@@ -215,3 +215,42 @@ def test_loads_stay_constant_power_at_low_voltage(tmp_path):
     result = ValidationService(attach_diagnostics=False).validate_pandapower_case_against_opendss(
         case, OpenDSSImportAdapter().solve_source_case(path))
     assert result.max_voltage_delta_pu < 1e-3 and result.slack_delta_mva < 1e-3
+
+
+@pytest.mark.parametrize("tap_side, tap_pos, i0, pfe", [("hv", 0, 0.0, 0.0), ("hv", 2, 0.6, 1.4), ("lv", -3, 0.6, 1.4),
+                                                       ("hv", -1, 0.0, 0.0)])
+def test_tapped_transformer_with_magnetising_branch_matches_opendss(tmp_path, tap_side, tap_pos, i0, pfe):
+    """Taps are written per winding, and the hub side places the magnetising branch where OpenDSS does."""
+    import pandapower as pp
+
+    from powermodelconverter.validation.engine import ValidationService
+
+    net = pp.create_empty_network(sn_mva=1.0, f_hz=50.0)
+    hv, lv, far = (pp.create_bus(net, v, name=n) for v, n in ((20.0, "HV"), (0.4, "LV"), (0.4, "FAR")))
+    pp.create_ext_grid(net, hv)
+    pp.create_transformer_from_parameters(net, hv, lv, sn_mva=0.63, vn_hv_kv=20.0, vn_lv_kv=0.4, vkr_percent=1.2,
+                                          vk_percent=6.0, pfe_kw=pfe, i0_percent=i0, tap_side=tap_side,
+                                          tap_neutral=0, tap_min=-5, tap_max=5, tap_step_percent=2.5,
+                                          tap_pos=tap_pos, tap_changer_type="Ratio", name="T1")
+    pp.create_line_from_parameters(net, lv, far, 0.2, 0.2, 0.08, 0.0, 0.4, name="L1")
+    pp.create_load(net, far, p_mw=0.15, q_mvar=0.05)
+    case = CanonicalCase.from_pandapower(case_id="tap", source_format="pandapower", net=net)
+    path = OpenDSSExportAdapter().export_case(case, tmp_path / "tap.dss")
+    result = ValidationService(attach_diagnostics=False).validate_pandapower_case_against_opendss(
+        case, OpenDSSImportAdapter().solve_source_case(path))
+    checks = result.checks["checks"]
+    assert checks["dY"]["value"] < 1e-9 and checks["dY_shunt"]["value"] < 1e-9, (checks["dY"], checks["dY_shunt"])
+    assert result.max_voltage_delta_pu < 1e-3
+
+
+def test_winding_taps_and_refusals():
+    import pandas as pd
+
+    from powermodelconverter.exporters.dss_common import transformer_winding_taps
+
+    base = {"tap_step_percent": 2.5, "tap_pos": 2, "tap_neutral": 0, "tap_side": "hv", "tap_changer_type": "Ratio"}
+    assert transformer_winding_taps(pd.Series(base)) == (1.05, 1.0)
+    assert transformer_winding_taps(pd.Series({**base, "tap_side": "lv", "tap_pos": -2})) == (1.0, 0.95)
+    assert transformer_winding_taps(pd.Series({**base, "tap_pos": float("nan")})) == (1.0, 1.0)
+    with pytest.raises(ValueError, match="phase-shifting"):
+        transformer_winding_taps(pd.Series({**base, "tap_step_degree": 1.0}))

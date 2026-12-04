@@ -66,4 +66,36 @@ def shunt_dss_lines(net: Any, bus_name: Callable[[Any, int], str], sanitize: Cal
     return lines
 
 
-__all__ = ["shunt_dss_lines", "transformer_dss_percentages"]
+
+
+def transformer_winding_taps(row: Any) -> tuple[float, float]:
+    """(tap of winding 1 = HV, tap of winding 2 = LV) in p.u. for a pandapower 2W transformer.
+
+    pandapower's ratio tap changer scales the tapped winding's rated voltage by
+    1 + (tap_pos - tap_neutral) * tap_step_percent / 100; OpenDSS's per-winding
+    ``tap`` is that factor. Phase-shifting taps cannot be written this way.
+    """
+    def number(name: str, default: float) -> float:
+        value = getattr(row, name, default) if hasattr(row, name) else row.get(name, default) if hasattr(row, "get") else default
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            return default
+        return default if math.isnan(value) else value
+
+    step = number("tap_step_percent", 0.0)
+    position = number("tap_pos", math.nan)
+    neutral = number("tap_neutral", 0.0)
+    if step == 0.0 or math.isnan(position) or position == neutral:
+        return 1.0, 1.0
+    if number("tap_step_degree", 0.0) != 0.0:
+        raise ValueError(f"transformer {getattr(row, 'name', '')}: phase-shifting taps are not supported")
+    changer = str(row.get("tap_changer_type", "Ratio") if hasattr(row, "get") else "Ratio")
+    if changer not in ("Ratio", "None", "nan"):
+        raise ValueError(f"transformer {getattr(row, 'name', '')}: tap changer type {changer} is not supported")
+    factor = 1.0 + (position - neutral) * step / 100.0
+    side = str(row.get("tap_side", "hv") if hasattr(row, "get") else "hv").lower()
+    return (factor, 1.0) if side == "hv" else (1.0, factor)
+
+
+__all__ = ["shunt_dss_lines", "transformer_dss_percentages", "transformer_winding_taps"]

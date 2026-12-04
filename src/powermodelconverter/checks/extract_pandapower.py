@@ -145,13 +145,48 @@ def build_ppc(net: Any, *, trafo_model: str = "t") -> tuple[Any, dict[str, Any]]
     return work, ppc
 
 
+MAGNETISING_AT_LV = "pi_magnetising_lv"
+
+
+def _move_magnetising_to_lv(work: Any, ppc: dict[str, Any], ybus: Any) -> Any:
+    """pi model with each transformer's magnetising admittance moved entirely to the LV terminal.
+
+    pandapower's pi model puts half of y_m at each end (the HV half divided by
+    |tap|^2, the HV bus being the branch's from bus). OpenDSS connects the whole
+    magnetising admittance at winding 2 (the LV terminal of the written
+    transformers), measured on its YPrim.
+    """
+    from pandapower.pypower.idx_brch import BR_B, BR_G, BR_STATUS, F_BUS, SHIFT, T_BUS, TAP
+
+    rows = work._pd2ppc_lookups.get("branch", {}).get("trafo")
+    if rows is None:
+        return ybus
+    ybus = sp.lil_matrix(ybus)
+    branch = ppc["branch"]
+    for k in range(int(rows[0]), int(rows[1])):
+        if branch[k, BR_STATUS].real == 0:
+            continue
+        half = (branch[k, BR_G].real + 1j * branch[k, BR_B].real) / 2.0
+        tap = branch[k, TAP].real or 1.0
+        tap_c = tap * np.exp(1j * np.deg2rad(branch[k, SHIFT].real))
+        f, t = int(branch[k, F_BUS].real), int(branch[k, T_BUS].real)
+        ybus[f, f] -= half / abs(tap_c) ** 2
+        ybus[t, t] += half
+    return sp.csc_matrix(ybus)
+
+
 def admittance_balanced(net: Any, *, trafo_model: str = "t") -> NamedAdmittance:
+    """Hub Y-bus with the transformer model of the target: "t", "pi", or
+    ``MAGNETISING_AT_LV`` (pi with the magnetising branch at the LV terminal, OpenDSS)."""
     from pandapower.pypower.idx_bus import BUS_TYPE, NONE
     from pandapower.pypower.makeYbus import makeYbus
 
-    work, ppc = build_ppc(net, trafo_model=trafo_model)
+    model = "pi" if trafo_model == MAGNETISING_AT_LV else trafo_model
+    work, ppc = build_ppc(net, trafo_model=model)
     lookup = np.asarray(work._pd2ppc_lookups["bus"])
     ybus, _, _ = makeYbus(ppc["baseMVA"], ppc["bus"], ppc["branch"])
+    if trafo_model == MAGNETISING_AT_LV:
+        ybus = _move_magnetising_to_lv(work, ppc, ybus)
     nodes = _ppc_node_names(work, ppc["bus"].shape[0], lookup)
     active = ppc["bus"][:, BUS_TYPE] != NONE
     keep = np.flatnonzero(active)
@@ -234,6 +269,7 @@ def admittance_3ph(net: Any) -> NamedAdmittance:
 
 __all__ = [
     "admittance_3ph",
+    "MAGNETISING_AT_LV",
     "admittance_balanced",
     "branch_flows_3ph",
     "branch_flows_balanced",

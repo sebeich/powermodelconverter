@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from powermodelconverter.checks import routes as checks_routes
+from powermodelconverter.checks.extract_pandapower import MAGNETISING_AT_LV
 from powermodelconverter.checks.extract_payloads import powermodels_state
 from powermodelconverter.checks.extract_pmd import pmd_state
 from powermodelconverter.checks.state import ToolState
@@ -165,6 +166,7 @@ class ValidationService:
         # share the OpenDSS class with the export routes (OpenDSS's convergence
         # tolerance must not set the bounds of every balanced route).
         kwargs.setdefault("check_class", "opendss_balanced")
+        kwargs.setdefault("hub_trafo_model", MAGNETISING_AT_LV)
         return self.validate_against_pandapower(
             case,
             reference_slack_p_mw=reference.slack_p_mw,
@@ -242,7 +244,10 @@ class ValidationService:
             max_voltage_delta_pu=max_voltage_delta,
             details={"compared_buses": compared, "backend": "opendss"},
         )
-        return checks_routes.attach(result, route_class="opendss_balanced", reference=checks_routes.hub_state(net),
+        # OpenDSS connects a transformer's magnetising admittance at its LV terminal:
+        # build the hub side with that placement (pi model, magnetising moved to LV).
+        hub = checks_routes.hub_state(net, trafo_model=MAGNETISING_AT_LV)
+        return checks_routes.attach(result, route_class="opendss_balanced", reference=hub,
                            candidate=reference.check_states.get("balanced"), hub_base_mva=float(net.sn_mva))
 
     @_with_diagnostic
