@@ -227,7 +227,7 @@ def test_runner_env_unknown_and_calibrate(tmp_path, monkeypatch, capsys):
     assert run.main(["--experiment", "env"], results_dir=tmp_path) == 0
     env = json.loads((tmp_path / "env.json").read_text())
     assert env["global_seed"] == run.GLOBAL_SEED and "pmc_git" in env
-    assert run.main(["--experiment", "sweep"], results_dir=tmp_path) == 2
+    assert run.main(["--experiment", "attributes"], results_dir=tmp_path) == 2
     assert "not implemented yet" in capsys.readouterr().err
 
     calls = []
@@ -325,3 +325,13 @@ def test_freeze_problem_on_a_scratch_repository(tmp_path):
     tolerance.write_text("A = 2\n")
     git("commit", "-qam", "retune")
     assert "changed since" in run.freeze_problem(tmp_path)
+
+
+def test_runner_sweep_uses_calibration_and_campaign_outputs(tmp_path, monkeypatch):
+    from experiments.fault_injection import sweep
+
+    calls = []
+    monkeypatch.setattr(sweep, "main", lambda argv: calls.append(argv) or 0)
+    assert run.main(["--experiment", "sweep"], results_dir=tmp_path) == 0
+    assert calls[0][:4] == ["--inventory", str(tmp_path / "calibration" / "inventory_residuals.csv"),
+                            "--mutants", str(tmp_path / "campaign" / "mutants.csv")]
