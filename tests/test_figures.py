@@ -11,11 +11,15 @@ TOL = {"balanced": {"slack_mva": 1e-3, "voltage_pu": 1e-3, "tau_Sbr": 1e-5, "tau
                             "tau_Yshunt": 2e-9}}
 
 
-def test_heatmap_table_sums_over_scope_and_magnitude():
+def test_heatmap_table_counts_each_mutant_once():
     rows = [
         {"defect_class": "D01", "scope": "S", "magnitude": "0.9", "route_class": "balanced", "check_set": "C2",
          "n_detected": "1", "n_effective": "2"},
+        {"defect_class": "D01", "scope": "S", "magnitude": "all", "route_class": "balanced", "check_set": "C2",
+         "n_detected": "1", "n_effective": "2"},
         {"defect_class": "D01", "scope": "G", "magnitude": "2.0", "route_class": "balanced", "check_set": "C2",
+         "n_detected": "2", "n_effective": "2"},
+        {"defect_class": "D01", "scope": "G", "magnitude": "all", "route_class": "balanced", "check_set": "C2",
          "n_detected": "2", "n_effective": "2"},
         {"defect_class": "D01", "scope": "", "magnitude": "", "route_class": "balanced", "check_set": "C2",
          "n_detected": "0", "n_effective": "0"},

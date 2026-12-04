@@ -70,10 +70,13 @@ def _save(fig, out: Path, name: str) -> list[Path]:
 
 
 def heatmap_table(summary: list[dict[str, Any]]) -> dict[tuple[str, str, str], tuple[float, int]]:
-    """(defect class, route class, check set) -> (rate, n_effective), summed over scope and magnitude."""
+    """(defect class, route class, check set) -> (rate, n_effective), summed over the scopes.
+
+    The summary lists every mutant under its magnitude and again under magnitude "all";
+    only the "all" rows are used, so each mutant counts once."""
     sums: dict[tuple[str, str, str], list[int]] = defaultdict(lambda: [0, 0])
     for row in summary:
-        if not row["scope"] or not row["magnitude"]:
+        if not row["scope"] or row["magnitude"] != "all":
             continue
         cell = sums[(row["defect_class"], row["route_class"], row["check_set"])]
         cell[0] += int(row["n_detected"] or 0)
