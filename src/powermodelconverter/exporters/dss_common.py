@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any, Callable
 
 
 def transformer_dss_percentages(row: object) -> tuple[float, float, float]:
@@ -24,4 +25,45 @@ def transformer_dss_percentages(row: object) -> tuple[float, float, float]:
     return x_percent, noloadloss, imag
 
 
-__all__ = ["transformer_dss_percentages"]
+
+
+def shunt_dss_lines(net: Any, bus_name: Callable[[Any, int], str], sanitize: Callable[[str], str], *,
+                    allow_active: bool = True) -> list[str]:
+    """OpenDSS elements for the in-service pandapower shunts (balanced, wye-grounded).
+
+    A pandapower shunt consumes p_mw + j q_mvar at its rated voltage (vn_kv, else
+    the bus voltage), times its step. The reactive part becomes a Capacitor
+    (q < 0, generating) or a Reactor (q > 0); a non-zero active part becomes a
+    purely resistive Reactor to ground with R = V^2 / P per phase.
+
+    allow_active=False refuses shunts with an active part (PowerModelsDistribution
+    misreads a resistive Reactor) instead of writing them wrongly.
+    """
+    lines: list[str] = []
+    frame = getattr(net, "shunt", None)
+    if frame is None or frame.empty:
+        return lines
+    for idx, row in frame.iterrows():
+        if "in_service" in row and not bool(row["in_service"]):
+            continue
+        bus = int(row["bus"])
+        vn = row.get("vn_kv")
+        kv = float(vn) if vn is not None and not (isinstance(vn, float) and math.isnan(vn)) and float(vn) > 0 \
+            else float(net.bus.at[bus, "vn_kv"])
+        step = float(row.get("step", 1) or 1)
+        p_mw, q_mvar = float(row["p_mw"]) * step, float(row["q_mvar"]) * step
+        base = sanitize(f"shunt_{row.get('name') or idx}")
+        target = bus_name(net.bus.loc[bus].get("name"), bus)
+        if q_mvar < 0:
+            lines.append(f"New Capacitor.{base}_q phases=3 bus1={target} kv={kv:.12g} kvar={-q_mvar * 1000.0:.12g}")
+        elif q_mvar > 0:
+            lines.append(f"New Reactor.{base}_q phases=3 bus1={target} kv={kv:.12g} kvar={q_mvar * 1000.0:.12g}")
+        if p_mw != 0.0:
+            if not allow_active:
+                raise ValueError(f"shunt {row.get('name') or idx} has an active part (p_mw={p_mw:g}), "
+                                 "which this target cannot represent")
+            lines.append(f"New Reactor.{base}_p phases=3 bus1={target} R={kv * kv / p_mw:.12g} X=0")
+    return lines
+
+
+__all__ = ["shunt_dss_lines", "transformer_dss_percentages"]

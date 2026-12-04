@@ -157,3 +157,42 @@ def test_antifloat_capacitance_of_a_source_file_is_imported_as_shunts():
     result = ValidationService(attach_diagnostics=False).validate_opendss_roundtrip(case, importer.solve_source_case(source))
     assert result.checks["checks"]["dY"]["value"] < 1e-12
     assert result.checks["checks"]["dY_shunt"]["value"] < 1e-8
+
+
+def _shunt_net():
+    import pandapower as pp
+
+    net = pp.create_empty_network(sn_mva=10.0, f_hz=50.0)
+    a = pp.create_bus(net, 20.0, name="A")
+    b = pp.create_bus(net, 20.0, name="B")
+    pp.create_ext_grid(net, a)
+    pp.create_line_from_parameters(net, a, b, 2.0, 0.1, 0.3, 10.0, 0.4, name="L")
+    pp.create_shunt(net, b, q_mvar=-1.5, p_mw=0.02, name="CAP")  # capacitor with losses
+    pp.create_shunt(net, a, q_mvar=0.4, name="REAC")
+    pp.create_load(net, b, p_mw=3.0, q_mvar=1.0)
+    return net
+
+
+def test_shunts_are_exported_to_opendss_and_match_the_hub(tmp_path):
+    from powermodelconverter.validation.engine import ValidationService
+
+    case = CanonicalCase.from_pandapower(case_id="s", source_format="pandapower", net=_shunt_net())
+    path = OpenDSSExportAdapter().export_case(case, tmp_path / "s.dss")
+    text = Path(path).read_text()
+    assert "New Capacitor.shunt_CAP_q" in text and "New Reactor.shunt_REAC_q" in text and "New Reactor.shunt_CAP_p" in text
+    result = ValidationService(attach_diagnostics=False).validate_pandapower_case_against_opendss(
+        case, OpenDSSImportAdapter().solve_source_case(path))
+    checks = result.checks["checks"]
+    assert checks["dY"]["value"] < 1e-9 and checks["dY_shunt"]["value"] < 1e-9, checks["dY_shunt"]
+    assert result.slack_delta_mva < 1e-3
+
+
+def test_shunt_lines_skip_out_of_service_and_use_the_step():
+    from powermodelconverter.exporters.dss_common import shunt_dss_lines
+
+    net = _shunt_net()
+    net.shunt.loc[1, "in_service"] = False
+    net.shunt.loc[0, "step"] = 2
+    lines = shunt_dss_lines(net, lambda name, idx: str(name), lambda s: s)
+    assert lines == ["New Capacitor.shunt_CAP_q phases=3 bus1=B kv=20 kvar=3000",
+                     "New Reactor.shunt_CAP_p phases=3 bus1=B R=10000 X=0"]

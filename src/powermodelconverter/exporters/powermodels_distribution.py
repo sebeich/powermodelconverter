@@ -9,7 +9,7 @@ import pandas as pd
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.core.model import CanonicalCase
 from powermodelconverter.core.registry import register_target_routes
-from powermodelconverter.exporters.dss_common import transformer_dss_percentages
+from powermodelconverter.exporters.dss_common import shunt_dss_lines, transformer_dss_percentages
 from powermodelconverter.validation.tolerances import UNBALANCED_PMD_TOLERANCES
 
 
@@ -114,6 +114,7 @@ class PowerModelsDistributionAdapter:
                     f"kv={kv:.12g} kW={p_mw * 1000.0:.12g} kvar={q_mvar * 1000.0:.12g} "
                     "Vminpu=0.5 Vmaxpu=1.5"
                 )
+        lines.extend(shunt_dss_lines(net, self._bus_name, self._sanitize_name, allow_active=False))
         lines.extend(
             [
                 "",

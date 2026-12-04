@@ -159,3 +159,41 @@ def test_powermodelsdistribution_export_route(service):
         reference_node_voltages=reference.node_voltages, reference_state=reference.check_states["phase"])
     checks = _assert_certificate(result, "unbalanced_pmd", "opendss", "powermodelsdistribution")
     assert checks["dY"]["value"] < 1e-9 and checks["dS_br"]["value"] < 1e-6
+
+
+@needs_julia
+def test_powermodelsdistribution_export_carries_shunts(service, tmp_path):
+    import pandapower as pp
+
+    from powermodelconverter.checks import routes as checks_routes
+    from powermodelconverter.exporters.powermodels_distribution import PowerModelsDistributionAdapter
+    from powermodelconverter.runtime import resolve_julia_binary, resolve_julia_depot
+
+    net = unbalanced_branch_loads()
+    pp.create_shunt(net, 2, q_mvar=-0.01, name="CAP")
+    case = CanonicalCase.from_pandapower(case_id="ubs", source_format="pandapower", net=net)
+    path = PowerModelsDistributionAdapter().export_input(case, tmp_path / "ubs.dss", from_hub=True)
+    reference = PandapowerAdapter().run_power_flow_3ph(case)
+    slack = service._extract_3ph_slack(reference)
+    result = service.validate_powermodelsdistribution_export(
+        case, pmd_input_path=path, julia_binary=resolve_julia_binary(),
+        julia_script=REPO_ROOT / "src/powermodelconverter/julia_pmd/run_powermodels_distribution_pf.jl",
+        julia_depot=resolve_julia_depot(), julia_project=REPO_ROOT / "src/powermodelconverter/julia_pmd",
+        reference_slack_p_mw=sum(slack[k] for k in ("p_a_mw", "p_b_mw", "p_c_mw")),
+        reference_slack_q_mvar=sum(slack[k] for k in ("q_a_mvar", "q_b_mvar", "q_c_mvar")),
+        reference_node_voltages=service._extract_3ph_node_voltages(reference),
+        reference_state=checks_routes.hub_state(reference, frame="phase"))
+    checks = result.checks["checks"]
+    assert checks["dY_shunt"]["value"] < 1e-6, checks["dY_shunt"]
+
+
+def test_powermodelsdistribution_export_refuses_lossy_shunts(tmp_path):
+    import pandapower as pp
+
+    from powermodelconverter.exporters.powermodels_distribution import PowerModelsDistributionAdapter
+
+    net = unbalanced_branch_loads()
+    pp.create_shunt(net, 2, q_mvar=-0.01, p_mw=0.0005, name="LOSSY")
+    case = CanonicalCase.from_pandapower(case_id="ubl", source_format="pandapower", net=net)
+    with pytest.raises(ValueError, match="active part"):
+        PowerModelsDistributionAdapter().export_input(case, tmp_path / "ubl.dss", from_hub=True)
