@@ -102,10 +102,17 @@ def _slack_generation(net: Any) -> tuple[float, float]:
     """
     p = float(net.res_ext_grid.p_mw.sum()) if len(net.res_ext_grid) else 0.0
     q = float(net.res_ext_grid.q_mvar.sum()) if len(net.res_ext_grid) else 0.0
-    if len(net.gen):
-        at_slack = net.gen.bus.isin(net.ext_grid.bus)
-        p += float(net.res_gen.p_mw[at_slack].sum())
-        q += float(net.res_gen.q_mvar[at_slack].sum())
+    # pandapower's converter keeps one unit at the reference bus as the external
+    # grid and turns further co-located units into gen or (fixed) sgen elements;
+    # MATPOWER sums every unit at the reference bus, so both tables count.
+    for table in ("gen", "sgen"):
+        elements = getattr(net, table, None)
+        results = getattr(net, f"res_{table}", None)
+        if elements is None or results is None or not len(elements):
+            continue
+        at_slack = elements.bus.isin(net.ext_grid.bus) & elements.in_service.astype(bool)
+        p += float(results.p_mw[at_slack].sum())
+        q += float(results.q_mvar[at_slack].sum())
     return p, q
 
 

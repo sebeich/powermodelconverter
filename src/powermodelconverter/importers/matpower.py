@@ -6,7 +6,8 @@ import tempfile
 from typing import Any
 
 import pandapower as pp
-from pandapower.converter.matpower.from_mpc import from_mpc
+from pandapower.converter.matpower.from_mpc import _m2ppc
+from pandapower.converter.pypower.from_ppc import _branch_to_which, from_ppc
 
 from powermodelconverter.core.contracts import ImportAdapter
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
@@ -25,6 +26,44 @@ class MatpowerImportAdapter(ImportAdapter):
         return import_matpower(source, merge_colocated_generators=True, **kwargs)
 
 
+def matpower_tap_sides(ppc: dict[str, Any]) -> list[str]:
+    """Side of each transformer's off-nominal ratio, in pandapower's transformer order.
+
+    MATPOWER applies TAP (and SHIFT) at the branch's *from* bus. pandapower's
+    converter makes the higher-voltage end the hv_bus and puts every ratio on
+    the HV winding -- wrong for a branch whose from bus is the LV bus (in RTS-24,
+    the 138 kV -> 230 kV branches with TAP = 1.03 at the 138 kV end): the
+    1/TAP^2 factor then lands on the wrong diagonal of the admittance matrix.
+    The ratio belongs to "hv" where the from bus is the hv_bus, else to "lv".
+    """
+    _, _, _, to_vn_is_leq = _branch_to_which(ppc)
+    return ["hv" if from_is_hv else "lv" for from_is_hv in to_vn_is_leq]
+
+
+def _from_matpower_file(path: Path, **kwargs: Any):
+    """pandapower's MATPOWER reader, with each off-nominal ratio on MATPOWER's side.
+
+    pandapower converts TAP into ratio - 1 on the HV winding with the impedance
+    unchanged. For a branch whose from bus is the LV bus the same ratio and
+    impedance belong on the LV winding: only ``tap_side`` changes.
+    (pandapower's own ``tap_side="lv"`` option also inverts the ratio and
+    rescales vk, which reproduces the HV-side matrix.)
+    """
+    kwargs = dict(kwargs)
+    f_hz = kwargs.pop("f_hz", 50)
+    ppc = _m2ppc(str(path))
+    net = from_ppc(ppc, f_hz=f_hz, **kwargs)
+    if "tap_side" not in kwargs and len(net.trafo):
+        sides = matpower_tap_sides(ppc)
+        trafo_order = net.trafo.index[: len(sides)]
+        net.trafo.loc[trafo_order, "tap_side"] = sides
+    if "mpc_additional_data" in ppc:  # as pandapower's from_mpc does
+        if "_options" not in net:
+            net["_options"] = {}
+        net._options.update(ppc["mpc_additional_data"])
+    return net
+
+
 def import_matpower(
     path: str | Path, *, merge_colocated_generators: bool = False, **kwargs: Any
 ) -> CanonicalCase:
@@ -41,7 +80,7 @@ def import_matpower(
     source_path = Path(path)
     source_text = source_path.read_text()
     try:
-        net = from_mpc(str(source_path), **kwargs)
+        net = _from_matpower_file(source_path, **kwargs)
     except ValueError as exc:
         if "max() iterable argument is empty" not in str(exc):
             raise
@@ -50,7 +89,7 @@ def import_matpower(
             handle.write(normalized)
             normalized_path = Path(handle.name)
         try:
-            net = from_mpc(str(normalized_path), **kwargs)
+            net = _from_matpower_file(normalized_path, **kwargs)
         finally:
             normalized_path.unlink(missing_ok=True)
     _ensure_reference_bus_from_matpower_source(net, source_text)
