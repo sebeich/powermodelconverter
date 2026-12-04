@@ -354,7 +354,7 @@ def test_matrix_defined_lines_import_their_matrix_impedance(tmp_path):
         "Set Voltagebases=[4.16]\nCalcVoltageBases\nSolve\n")
     importer = OpenDSSImportAdapter()
     net = importer.import_case(tmp_path / "m.dss").net
-    line = net.line.iloc[0]
+    line = net.line[net.line.name.str.lower() == "l1"].iloc[0]
     km = float(line.length_km)
     self_r, mutual_r = (0.3465 + 0.3375 + 0.3414) / 3, (0.1560 + 0.1580 + 0.1535) / 3
     self_x, mutual_x = (1.0179 + 1.0478 + 1.0348) / 3, (0.5017 + 0.4236 + 0.3849) / 3
@@ -380,7 +380,8 @@ def test_sequence_defined_lines_import_exactly(tmp_path):
         "Clear\nSet DefaultBaseFrequency=50\nNew Circuit.s basekv=0.4 pu=1 phases=3 bus1=A\n"
         "New Line.L1 phases=3 bus1=A bus2=B r1=0.642 x1=0.083 r0=2.568 x0=0.332 c1=210 c0=105 length=0.3 units=km\n"
         "New Load.LD bus1=B phases=3 kv=0.4 kW=20 kvar=5 model=1\nSet Voltagebases=[0.4]\nCalcVoltageBases\nSolve\n")
-    line = OpenDSSImportAdapter().import_case(tmp_path / "s.dss").net.line.iloc[0]
+    lines = OpenDSSImportAdapter().import_case(tmp_path / "s.dss").net.line
+    line = lines[lines.name.str.lower() == "l1"].iloc[0]
     assert (float(line.r_ohm_per_km), float(line.x_ohm_per_km)) == (0.642, 0.083)
     assert (float(line.r0_ohm_per_km), float(line.x0_ohm_per_km)) == (2.568, 0.332)
     assert (float(line.c_nf_per_km), float(line.c0_nf_per_km)) == (210.0, 105.0)
@@ -392,3 +393,54 @@ def test_significant_rounding():
     assert _significant(0.6420000000000001) == 0.642
     assert _significant(-1.2345678901234e-7) == -1.23456789012e-7
     assert _significant(0.0) == 0.0
+
+
+@pytest.mark.parametrize("z1, kv, finite", [(complex(0.0485, 0.194), 20.0, True), (complex(1e-8, 1e-8), 20.0, False),
+                                            (0j, 20.0, False), (complex(0.0, 0.004), 20.0, False)])
+def test_finite_source_threshold(z1, kv, finite):
+    from powermodelconverter.importers.opendss import finite_source
+
+    assert finite_source(z1, kv) is finite
+
+
+def test_finite_vsource_is_imported_behind_its_impedance():
+    """OpenDSS's default Vsource (2000 MVA) is an EMF behind Z1/Z0; an ideal external
+    grid put the hub 8.7e-4 p.u. away from OpenDSS on a 1.65 MW feeder."""
+    import numpy as np
+
+    from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+
+    path = OPENDSS_CASES / "minimal_chain.dss"
+    importer = OpenDSSImportAdapter()
+    snapshot = importer.solve_source_case(path)
+    case = importer.import_case(path)
+    net = case.net
+    source_line = net.line[net.line.name == "vsource_source"].iloc[0]
+    assert str(net.bus.at[int(net.ext_grid.bus.iloc[0]), "name"]).endswith("__vsource")
+    assert float(source_line.r_ohm_per_km) == pytest.approx(0.048507125, rel=1e-6)
+    solved = PandapowerAdapter().run_power_flow(case)
+    reference = {k.lower(): v for k, v in snapshot.node_voltages.items()}
+    worst = 0.0
+    for bus, row in solved.bus.iterrows():
+        for phase, shift in ((1, 0.0), (2, -120.0), (3, 120.0)):
+            key = f"{str(row['name']).lower()}.{phase}"
+            if key in reference:
+                v = solved.res_bus.vm_pu[bus] * np.exp(1j * np.radians(solved.res_bus.va_degree[bus] + shift))
+                worst = max(worst, abs(reference[key] - v))
+    assert worst < 1e-8
+    slack = complex(solved.res_ext_grid.p_mw.sum(), solved.res_ext_grid.q_mvar.sum())
+    assert abs(slack - complex(snapshot.slack_p_mw, snapshot.slack_q_mvar)) < 1e-6
+
+
+def test_source_impedance_branches_are_not_network_branches():
+    from powermodelconverter.checks.branch_flow import compare_branch_flows, network_flows
+    from powermodelconverter.checks.state import BranchFlowSet, BranchTerminalFlow
+
+    line = BranchTerminalFlow("line", "l1", ("a", "b"), "a", 1 + 0.5j)
+    source = BranchTerminalFlow("line", "vsource_source", ("a__vsource", "a"), "a", -1 - 0.5j)
+    hub = BranchFlowSet(flows=[line, source], frame="balanced", source="pandapower")
+    tool = BranchFlowSet(flows=[BranchTerminalFlow("line", "l1", ("a", "b"), "a", 1 + 0.5j)], frame="balanced",
+                         source="opendss")
+    assert [f.name for f in network_flows(hub).flows] == ["l1"]
+    result = compare_branch_flows(tool, hub)
+    assert result.n_unmatched_candidate == 0 and result.dS_br == 0.0

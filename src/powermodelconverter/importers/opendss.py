@@ -19,6 +19,18 @@ from powermodelconverter.core.exceptions import ConversionError
 from powermodelconverter.core.model import CanonicalCase
 
 
+SOURCE_BUS_SUFFIX = "__vsource"
+STIFF_SOURCE_MVA = 1e5  # short-circuit power above which a Vsource is treated as ideal
+
+
+def finite_source(z1_ohm: complex, kv_ll: float) -> bool:
+    """Whether a source with positive-sequence impedance Z1 (ohm) at kv_ll is modelled
+    as finite (short-circuit power below STIFF_SOURCE_MVA) rather than ideal."""
+    if abs(z1_ohm) == 0.0 or kv_ll <= 0.0:
+        return False
+    return kv_ll * kv_ll / abs(z1_ohm) < STIFF_SOURCE_MVA
+
+
 def _significant(value: float, digits: int = 12) -> float:
     """``value`` rounded to ``digits`` significant digits (0 stays 0)."""
     if value == 0.0 or not math.isfinite(value):
@@ -106,13 +118,44 @@ class OpenDSSImportAdapter(ImportAdapter):
             self._compile(prepared)
             dss.Solution.Solve()
             total_power = dss.Circuit.TotalPower()
+            # The import models a finite Vsource as an ideal external grid behind its
+            # impedance, so the slack is the power of the EMF: the terminal power
+            # (TotalPower) plus the losses in the source impedance.
+            internal = self._vsource_internal_losses_mva()
             return OpenDSSResultSnapshot(
-                slack_p_mw=-float(total_power[0]) / 1000.0,
-                slack_q_mvar=-float(total_power[1]) / 1000.0,
+                slack_p_mw=-float(total_power[0]) / 1000.0 + internal.real,
+                slack_q_mvar=-float(total_power[1]) / 1000.0 + internal.imag,
                 voltages=self._extract_bus_voltages(),
                 node_voltages=self._extract_node_voltages(),
                 check_states=self._extract_check_states(),
             )
+
+    def _vsource_internal_losses_mva(self) -> complex:
+        """Complex power absorbed by the impedances of the finite Vsources (MVA).
+
+        With Z_abc = A diag(Z0, Z1, Z1) A^-1: S = I_abc^H Z_abc I_abc = 3 (Z0 |I0|^2 + Z1 (|I1|^2 + |I2|^2))."""
+        import numpy as np
+
+        total = 0j
+        if not dss.Vsources.First():
+            return total
+        a = np.exp(2j * np.pi / 3)
+        inverse = np.linalg.inv(np.array([[1, 1, 1], [1, a, a * a], [1, a * a, a]]))
+        while True:
+            z1, z0 = self._vsource_impedance()
+            if finite_source(z1, float(dss.Vsources.BasekV())):
+                phases = int(dss.CktElement.NumPhases())
+                raw = np.asarray(dss.CktElement.Currents(), dtype=float)
+                currents = raw[0::2] + 1j * raw[1::2]
+                i_abc = currents[:phases]
+                if phases == 3:
+                    i0, i1, i2 = inverse @ i_abc
+                    total += 3 * ((z0 or z1) * abs(i0) ** 2 + z1 * (abs(i1) ** 2 + abs(i2) ** 2))
+                else:
+                    total += z1 * float(np.sum(np.abs(i_abc) ** 2))
+            if not dss.Vsources.Next():
+                break
+        return total / 1e6
 
     def _extract_check_states(self) -> dict[str, Any]:
         from powermodelconverter.checks.extract_opendss import opendss_state
@@ -191,6 +234,15 @@ class OpenDSSImportAdapter(ImportAdapter):
             lookup[bus_name.lower()] = pp.create_bus(net, vn_kv=vn_kv, name=bus_name)
         return lookup
 
+    @staticmethod
+    def _vsource_impedance() -> tuple[complex, complex]:
+        """(Z1, Z0) in ohm of the active Vsource."""
+        def parse(name: str) -> complex:
+            values = [float(v) for v in re.findall(r"[-+0-9.eE]+", str(dss.Properties.Value(name) or ""))]
+            return complex(values[0], values[1]) if len(values) >= 2 else 0j
+
+        return parse("Z1"), parse("Z0")
+
     def _create_ext_grids(self, net: Any, bus_lookup: dict[str, int]) -> None:
         if not dss.Vsources.First():
             return
@@ -198,9 +250,22 @@ class OpenDSSImportAdapter(ImportAdapter):
             bus_name = dss.CktElement.BusNames()[0].split(".")[0].lower()
             if bus_name not in bus_lookup:
                 raise ConversionError(f"OpenDSS source bus {bus_name} not found in bus lookup.")
+            grid_bus = bus_lookup[bus_name]
+            z1, z0 = self._vsource_impedance()
+            kv = float(dss.Vsources.BasekV())
+            if finite_source(z1, kv):
+                # The Vsource is an EMF behind Z1/Z0; pandapower's external grid is
+                # ideal. Keep the impedance as a branch from an internal bus.
+                vn_kv = float(net.bus.at[grid_bus, "vn_kv"])
+                grid_bus = pp.create_bus(net, vn_kv=vn_kv, name=f"{bus_name}{SOURCE_BUS_SUFFIX}")
+                pp.create_line_from_parameters(
+                    net, from_bus=grid_bus, to_bus=bus_lookup[bus_name], length_km=1.0,
+                    r_ohm_per_km=z1.real, x_ohm_per_km=z1.imag, c_nf_per_km=0.0,
+                    r0_ohm_per_km=(z0 or z1).real, x0_ohm_per_km=(z0 or z1).imag, c0_nf_per_km=0.0,
+                    max_i_ka=1e3, name=f"vsource_{dss.Vsources.Name()}")
             pp.create_ext_grid(
                 net,
-                bus=bus_lookup[bus_name],
+                bus=grid_bus,
                 vm_pu=float(dss.Vsources.PU()),
                 va_degree=float(dss.Vsources.AngleDeg()),
                 name=dss.Vsources.Name(),

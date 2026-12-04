@@ -176,7 +176,25 @@ def _pair(reference: list[list[BranchTerminalFlow]], candidate: list[list[Branch
     return list(zip(ref_flows[:n], cand_flows[:n])), ref_flows[n:], cand_flows[n:]
 
 
+SOURCE_BUS_SUFFIX = "__vsource"
+
+
+def network_flows(flow_set: BranchFlowSet) -> BranchFlowSet:
+    """``flow_set`` without the branches that model a source's internal impedance.
+
+    An importer represents a non-ideal source (e.g. an OpenDSS Vsource) as an ideal
+    external grid on an internal bus ``<bus>__vsource`` behind a branch carrying the
+    source impedance. That branch belongs to the source, not to the network: the
+    source tool reports no flow for it, and the slack power already covers it."""
+    flows = [flow for flow in flow_set.flows if not any(bus.endswith(SOURCE_BUS_SUFFIX) for bus in flow.buses)]
+    if len(flows) == len(flow_set.flows):
+        return flow_set
+    return BranchFlowSet(flows=flows, frame=flow_set.frame, source=flow_set.source,
+                         notes=[*flow_set.notes, "source-impedance branches left out"])
+
+
 def compare_branch_flows(reference: BranchFlowSet, candidate: BranchFlowSet) -> BranchFlowComparison:
+    reference, candidate = network_flows(reference), network_flows(candidate)
     ref_buses = {bus for flow in reference.flows for bus in flow.buses}
     cand_buses = {bus for flow in candidate.flows for bus in flow.buses}
     named = ref_buses & cand_buses
