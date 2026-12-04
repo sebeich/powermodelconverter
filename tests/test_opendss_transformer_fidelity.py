@@ -73,6 +73,8 @@ def test_exported_dss_sets_frequency_reactance_and_magnetising_branch(tmp_path, 
     trafo = next(line for line in lines if line.startswith("New Transformer.T1"))
     assert f"XHL={math.sqrt(36 - 1.44):.12g}" in trafo
     assert "%noloadloss=" in trafo and "%imag=" in trafo
+    if exporter is OpenDSSExportAdapter:  # no artificial winding capacitance in the hub model
+        assert "ppm_antifloat=0" in trafo
 
 
 def test_importer_reads_impedance_magnitude_and_frequency_of_a_native_file():

@@ -366,3 +366,19 @@ def test_existing_tolerances_are_unchanged():
     assert t.UNBALANCED_PMD_TOLERANCES == {"slack_mva": 1e-3, "voltage_pu": 5e-3}
     assert t.OPENDSS_BALANCED_TOLERANCES == {"slack_mva": 1.1e-1, "voltage_pu": 1e-3}
     assert t.OPENDSS_UNBALANCED_TOLERANCES == {"slack_mva": 1e-3, "voltage_pu": 1.6e-3}
+
+
+def test_sequence_shunt_metric_ignores_zero_sequence_shunts():
+    from powermodelconverter.checks.admittance import _A, _A_INV
+
+    def with_shunt(y0_shunt, y1_shunt):
+        m = _phase_matrix(1 - 3j, 2 - 8j, 2 - 8j)
+        shunt = _A @ np.diag([y0_shunt, y1_shunt, y1_shunt]) @ _A_INV
+        m[:3, :3] += shunt
+        return NamedAdmittance(sp.csc_matrix(m), PHASE_NODES, "phase", "x")
+
+    reference = with_shunt(0.01j, 0.02j)
+    zero_only = compare_admittance(reference, with_shunt(0.05j, 0.02j), sequence=True)
+    assert zero_only.dY_shunt_rel < 1e-9 and zero_only.dY_zero_rel > 0
+    positive = compare_admittance(reference, with_shunt(0.01j, 0.024j), sequence=True)
+    assert positive.dY_shunt_rel == pytest.approx(0.2, rel=1e-6) and positive.shunt_argmax in ("p.1", "p.2")

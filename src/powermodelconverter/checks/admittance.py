@@ -233,6 +233,16 @@ def compare_admittance(reference: NamedAdmittance, candidate: NamedAdmittance, *
     positive_negative = ~is_zero[:, None] & ~is_zero[None, :]
     pn = _entry_metrics(s_ref, s_cand, labels, positive_negative)
     zero = _entry_metrics(s_ref, s_cand, labels, ~positive_negative)
+    # Effective shunt of the positive- and negative-sequence networks (row sums
+    # over their own columns); the zero-sequence shunt is part of dY_zero_rel.
+    pn_rows = np.flatnonzero(~is_zero)
+    shunt_ref_pn = (s_ref[np.ix_(pn_rows, pn_rows)]).sum(axis=1)
+    shunt_cand_pn = (s_cand[np.ix_(pn_rows, pn_rows)]).sum(axis=1)
+    shunt_floor = max(pn["y_floor"], 1e-300)
+    shunt_pn = np.abs(shunt_cand_pn - shunt_ref_pn) / np.maximum(np.abs(shunt_ref_pn), shunt_floor)
+    shunt_i = int(np.argmax(shunt_pn)) if shunt_pn.size else 0
+    shared["dY_shunt_rel"] = float(shunt_pn.max()) if shunt_pn.size else 0.0
+    shared["shunt_argmax"] = labels[pn_rows[shunt_i]] if shunt_pn.size else None
     return AdmittanceComparison(**pn, **shared, comparison_frame="sequence", dY_zero_rel=zero["dY_rel"],
                                 dY_phase_rel=node_metrics["dY_rel"],
                                 frame_note="positive/negative sequence compared; zero sequence reported "

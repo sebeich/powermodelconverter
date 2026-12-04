@@ -72,8 +72,10 @@ class OpenDSSExportAdapter:
             x_percent, noloadloss, imag = transformer_dss_percentages(row)
             lines.extend(
                 [
+                    # ppm_antifloat=0: OpenDSS otherwise adds a 1 ppm capacitance to
+                    # ground on every winding, which the hub model does not have.
                     f"New Transformer.{name} phases=3 windings=2 XHL={x_percent:.12g} "
-                    f"%noloadloss={noloadloss:.12g} %imag={imag:.12g}",
+                    f"%noloadloss={noloadloss:.12g} %imag={imag:.12g} ppm_antifloat=0",
                     f"~ wdg=1 bus={hv_bus_name} conn={hv_conn} kv={float(row.vn_hv_kv):.12g} "
                     f"kva={float(row.sn_mva) * 1000.0:.12g} %r={r_each:.12g}",
                     f"~ wdg=2 bus={lv_bus_name} conn={lv_conn} kv={float(row.vn_lv_kv):.12g} "
