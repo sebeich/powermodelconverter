@@ -140,7 +140,8 @@ class PypsaAdapter:
             x_pu = math.sqrt(max(vk_pu * vk_pu - vkr_pu * vkr_pu, 0.0))
             g_pu = float(row.pfe_kw) / (float(row.sn_mva) * 1000.0) if float(row.sn_mva) > 0 else 0.0
             i0_pu = float(row.i0_percent) / 100.0
-            b_pu = math.sqrt(max(i0_pu * i0_pu - g_pu * g_pu, 0.0))
+            # The magnetising branch is inductive: PyPSA adds g + jb to Y, so b < 0.
+            b_pu = -math.sqrt(max(i0_pu * i0_pu - g_pu * g_pu, 0.0))
             tap_ratio = 1.0
             if "tap_step_percent" in row and pd.notna(row.tap_step_percent) and abs(float(row.tap_step_percent)) > 0.0:
                 tap_pos = float(row.tap_pos) if "tap_pos" in row and pd.notna(row.tap_pos) else 0.0
@@ -174,8 +175,10 @@ class PypsaAdapter:
                 "ShuntImpedance",
                 str(row["name"]),
                 bus=bus_names[int(row.bus)],
+                # pandapower p_mw/q_mvar are consumption at 1 p.u.; an admittance
+                # g + jb to ground consumes P = g V^2 and Q = -b V^2.
                 g=float(row.p_mw) / base,
-                b=float(row.q_mvar) / base,
+                b=-float(row.q_mvar) / base,
             )
 
         for _, row in net.load.iterrows():
@@ -312,7 +315,7 @@ class PypsaAdapter:
                 net,
                 bus=bus_lookup[str(row.bus)],
                 p_mw=float(row.g) * vn_kv * vn_kv,
-                q_mvar=float(row.b) * vn_kv * vn_kv,
+                q_mvar=-float(row.b) * vn_kv * vn_kv,
                 vn_kv=vn_kv,
                 name=str(shunt_name),
             )
