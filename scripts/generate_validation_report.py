@@ -717,6 +717,13 @@ def main() -> None:
                 "Pandapower package case5 validated through PyPSA on the supported balanced AC subset.",
             ),
             (
+                "case14",
+                pn.case14,
+                "pypsa",
+                validate_pypsa_export,
+                "Pandapower package case14 (shunt capacitor, tap transformers) validated through PyPSA on the supported balanced AC subset.",
+            ),
+            (
                 "case6ww",
                 pn.case6ww,
                 "powermodels",
