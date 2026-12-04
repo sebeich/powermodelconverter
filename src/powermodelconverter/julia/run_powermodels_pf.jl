@@ -2,12 +2,12 @@ using JSON3
 using Ipopt
 using PowerModels
 
-function main()
-    if length(ARGS) != 1
+function run_case(args::Vector{String}=ARGS)
+    if length(args) != 1
         error("Usage: run_powermodels_pf.jl <powermodels_json_path>")
     end
 
-    case_path = ARGS[1]
+    case_path = args[1]
     data = PowerModels.parse_file(case_path)
     result = PowerModels.solve_ac_pf(data, Ipopt.Optimizer)
     status = string(get(result, "termination_status", ""))
@@ -76,14 +76,20 @@ function main()
         admittance = Dict("error" => sprint(showerror, err))
     end
 
-    print(JSON3.write(Dict(
+    return Dict(
         "slack_p_mw" => slack_p,
         "slack_q_mvar" => slack_q,
         "bus_results" => bus_results,
         "base_mva" => base_mva,
         "branch_flows" => branch_flows,
         "admittance" => admittance,
-    )))
+    )
 end
 
-main()
+main() = print(JSON3.write(run_case(ARGS)))
+
+# Run as a script (julia run_x.jl ...); when included by the persistent server
+# (powermodelconverter/julia_server.jl) only `run_case` is defined and called.
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end

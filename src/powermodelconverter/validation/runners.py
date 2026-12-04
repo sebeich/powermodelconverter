@@ -11,6 +11,7 @@ from powermodelconverter.core.exceptions import ValidationError
 from powermodelconverter.core.model import CanonicalCase
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.importers.pypsa import PypsaAdapter
+from powermodelconverter.validation import julia_server
 
 
 def run_pandapower_pf(case: CanonicalCase, **kwargs: Any) -> Any:
@@ -33,6 +34,10 @@ def run_julia_powermodels(
     julia_depot: str | Path,
 ) -> dict[str, Any]:
     safe_json_path = _sanitize_powermodels_json(Path(powermodels_json))
+    if julia_server.enabled():
+        return julia_server.call(julia_script, [str(safe_json_path)], julia_binary=julia_binary,
+                                 project=Path(julia_script).parent, depot=Path(julia_depot),
+                                 backend_name="PowerModels")
     env = {
         **os.environ,
         "JULIA_DEPOT_PATH": str(julia_depot),
@@ -77,6 +82,10 @@ def run_julia_powermodels_opf(
                     repr(float(voltage_bounds_pu[1]))]
     if loss_slack_capacity_mw is not None:
         command += ["--loss-slack-capacity", repr(float(loss_slack_capacity_mw))]
+    if julia_server.enabled():
+        return julia_server.call(julia_script, command[2:], julia_binary=julia_binary,
+                                 project=Path(julia_script).parent, depot=Path(julia_depot),
+                                 backend_name=f"PowerModels {problem}")
     completed = subprocess.run(command, capture_output=True, text=True, env=env, check=False)
     if completed.returncode != 0:
         raise ValidationError(
@@ -100,6 +109,10 @@ def run_julia_pmd(
         "JULIA_PROJECT": str(julia_project),
     }
     command = [julia_binary, str(julia_script), str(pmd_input_path)]
+    if julia_server.enabled():
+        return julia_server.call(julia_script, [str(pmd_input_path)], julia_binary=julia_binary,
+                                 project=Path(julia_project), depot=Path(julia_depot),
+                                 backend_name="PowerModelsDistribution")
     completed = subprocess.run(command, capture_output=True, text=True, env=env, check=False)
     if completed.returncode != 0:
         raise ValidationError(

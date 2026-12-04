@@ -99,3 +99,27 @@ def test_reimported_bus_names_maps_by_position_only_when_names_differ(report):
         pp.create_bus(shorter_net, 110, name=f"m{i}")
     shorter = CanonicalCase.from_pandapower(case_id="r", source_format="cgmes", net=shorter_net)
     assert report._reimported_bus_names(reference, shorter) == {}
+
+
+def test_core_route_tasks_cover_the_grid_in_report_order(report):
+    tasks = report.core_route_tasks()
+    n_bal = len(report.BALANCED_SOURCE_TOOLS) * len(report.build_balanced_core_cases()) * len(report.BALANCED_EXPORT_TOOLS)
+    n_unb = (len(report.UNBALANCED_SOURCE_TOOLS) * len(report.build_unbalanced_core_cases())
+             * len(report.UNBALANCED_EXPORT_TOOLS))
+    assert len(tasks) == n_bal + n_unb == len(set(tasks))
+    assert tasks[0] == ("balanced", report.BALANCED_SOURCE_TOOLS[0], 0, report.BALANCED_EXPORT_TOOLS[0])
+    assert tasks[n_bal][0] == "unbalanced"
+
+
+def test_parallel_core_routes_equal_sequential(report, tmp_path, monkeypatch):
+    tasks = [("balanced", "pandapower", 0, "pandapower"), ("balanced", "matpower", 1, "pandapower"),
+             ("balanced", "pandapower", 2, "pypsa"), ("unbalanced", "pandapower", 0, "pandapower")]
+    monkeypatch.setenv("PMC_WORKERS", "1")
+    sequential = report.run_core_routes(tasks, tmp_path / "seq")
+    monkeypatch.setenv("PMC_WORKERS", "3")
+    parallel = report.run_core_routes(tasks, tmp_path / "par")
+    def comparable(rows):
+        return [(r.case_id, r.source_tool, r.export_tool, r.status, r.slack_delta_mva, r.max_voltage_delta_pu,
+                 key, (r.checks or {}).get("checks", {}).get("dY", {}).get("value")) for r, key, _ in rows]
+    assert comparable(sequential) == comparable(parallel)
+    assert sequential[0][1] is not None and sequential[2][1] is None  # one diagnostic per (case, source)

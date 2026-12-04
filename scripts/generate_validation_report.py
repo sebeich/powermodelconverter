@@ -206,7 +206,6 @@ def main() -> None:
             diagnostics[key] = diagnose_case(case)
         return case
 
-    multi_op_cache: dict[tuple, CanonicalCase] = {}
 
     with TemporaryDirectory(prefix="pmc_validation_") as tmp:
         tmpdir = Path(tmp)
@@ -214,101 +213,10 @@ def main() -> None:
         # Core balanced interoperability subset:
         # three load-only balanced cases that can be materialized into each supported
         # balanced exchange format and exported back out through the common subset.
-        for source_tool in BALANCED_SOURCE_TOOLS:
-            for core_case in build_balanced_core_cases():
-                imported_case = materialize_balanced_source_case(
-                    core_case,
-                    source_tool=source_tool,
-                    pandapower=pandapower,
-                    pypsa=pypsa,
-                    cgmes_export=cgmes_export,
-                    tmpdir=tmpdir,
-                )
-                diagnose(imported_case, source_tool)
-                for export_tool in BALANCED_EXPORT_TOOLS:
-                    result = validate_balanced_export(
-                        imported_case,
-                        export_tool=export_tool,
-                        pandapower=pandapower,
-                        validator=validator,
-                        pypsa=pypsa,
-                        cgmes_export=cgmes_export,
-                        cgmes_import=cgmes_import,
-                        tmpdir=tmpdir,
-                    )
-
-                    def balanced_at(lam: float, core_case=core_case, source_tool=source_tool,
-                                    export_tool=export_tool) -> ValidationResult:
-                        lam_dir = _lambda_dir(tmpdir, lam)
-                        key = ("balanced", source_tool, core_case.case_id, lam)
-                        if key not in multi_op_cache:
-                            multi_op_cache[key] = materialize_balanced_source_case(
-                                multi_op_checks.scale_case(core_case, lam), source_tool=source_tool,
-                                pandapower=pandapower, pypsa=pypsa, cgmes_export=cgmes_export, tmpdir=lam_dir)
-                        return validate_balanced_export(
-                            multi_op_cache[key], export_tool=export_tool, pandapower=pandapower, validator=validator, pypsa=pypsa,
-                            cgmes_export=cgmes_export, cgmes_import=cgmes_import, tmpdir=lam_dir)
-
-                    records.append(
-                        validation_record(
-                            case_id=imported_case.case_id,
-                            source_tool=source_tool,
-                            export_tool=export_tool,
-                            model_type="balanced",
-                            result=result,
-                            multi_op=run_multi_op(result, balanced_at, core_case, three_phase=False),
-                            notes=(
-                                "Balanced common-subset interoperability case. "
-                                "Supported elements: one slack source, buses, lines, and constant-power loads."
-                            ),
-                        )
-                    )
-
-        # Core unbalanced interoperability subset:
-        # three native three-phase asymmetric-load feeders shared across pandapower,
-        # OpenDSS, and PowerModelsDistribution's DSS-compatible subset.
-        for source_tool in UNBALANCED_SOURCE_TOOLS:
-            for core_case in build_unbalanced_core_cases():
-                imported_case = materialize_unbalanced_source_case(
-                    core_case,
-                    source_tool=source_tool,
-                    tmpdir=tmpdir,
-                )
-                diagnose(imported_case, source_tool)
-                for export_tool in UNBALANCED_EXPORT_TOOLS:
-                    result = validate_unbalanced_export(
-                        imported_case,
-                        export_tool=export_tool,
-                        pandapower=pandapower,
-                        validator=validator,
-                        tmpdir=tmpdir,
-                    )
-
-                    def unbalanced_at(lam: float, core_case=core_case, source_tool=source_tool,
-                                      export_tool=export_tool) -> ValidationResult:
-                        lam_dir = _lambda_dir(tmpdir, lam)
-                        key = ("unbalanced", source_tool, core_case.case_id, lam)
-                        if key not in multi_op_cache:
-                            multi_op_cache[key] = materialize_unbalanced_source_case(
-                                multi_op_checks.scale_case(core_case, lam), source_tool=source_tool, tmpdir=lam_dir)
-                        return validate_unbalanced_export(
-                            multi_op_cache[key], export_tool=export_tool, pandapower=pandapower,
-                            validator=validator, tmpdir=lam_dir)
-
-                    records.append(
-                        validation_record(
-                            case_id=imported_case.case_id,
-                            source_tool=source_tool,
-                            export_tool=export_tool,
-                            model_type="unbalanced_3ph",
-                            result=result,
-                            multi_op=run_multi_op(result, unbalanced_at, core_case, three_phase=True),
-                            notes=(
-                                "Unbalanced common-subset interoperability case. "
-                                "Supported elements: one slack source, buses, lines, native asymmetric loads, and the current signed-off transformer subset."
-                            ),
-                        )
-                    )
+        for record, diagnostic_key, diagnostic in run_core_routes(core_route_tasks(), tmpdir):
+            records.append(record)
+            if diagnostic_key is not None and diagnostic_key not in diagnostics:
+                diagnostics[diagnostic_key] = diagnostic
 
         # MATPOWER balanced sample
         matpower_case = diagnose(
@@ -892,6 +800,88 @@ def main() -> None:
     print(f"Wrote {JSON_REPORT}")
     print(f"Wrote {MARKDOWN_REPORT}")
     print(f"Wrote {HTML_REPORT}")
+
+
+CORE_NOTES = {
+    "balanced": ("Balanced common-subset interoperability case. "
+                 "Supported elements: one slack source, buses, lines, and constant-power loads."),
+    "unbalanced": ("Unbalanced common-subset interoperability case. "
+                   "Supported elements: one slack source, buses, lines, native asymmetric loads, and the current "
+                   "signed-off transformer subset."),
+}
+
+
+def core_route_tasks() -> list[tuple[str, str, int, str]]:
+    """(kind, source tool, core case index, export tool) in report order."""
+    tasks = [("balanced", source, index, export)
+             for source in BALANCED_SOURCE_TOOLS
+             for index in range(len(build_balanced_core_cases()))
+             for export in BALANCED_EXPORT_TOOLS]
+    tasks += [("unbalanced", source, index, export)
+              for source in UNBALANCED_SOURCE_TOOLS
+              for index in range(len(build_unbalanced_core_cases()))
+              for export in UNBALANCED_EXPORT_TOOLS]
+    return tasks
+
+
+def core_route_record(task: tuple[str, str, int, str], tmp_root: Path):
+    """One core-subset route: materialise the case in the source format, validate the export,
+    and (PMC_MULTI_OP=1) repeat at the scaled operating points. Self-contained so that it can
+    run in a worker process; returns (record, diagnostic key, diagnostic)."""
+    kind, source_tool, index, export_tool = task
+    tmpdir = tmp_root / f"core_{kind}_{source_tool}_{index}_{export_tool}"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    pandapower, pypsa = PandapowerAdapter(), PypsaAdapter()
+    cgmes_export, cgmes_import = CGMESExportAdapter(), CGMESImportAdapter()
+    validator = ValidationService(attach_diagnostics=False)
+    balanced = kind == "balanced"
+    core_case = (build_balanced_core_cases() if balanced else build_unbalanced_core_cases())[index]
+
+    def materialize(case: CanonicalCase, directory: Path) -> CanonicalCase:
+        if balanced:
+            return materialize_balanced_source_case(case, source_tool=source_tool, pandapower=pandapower, pypsa=pypsa,
+                                                    cgmes_export=cgmes_export, tmpdir=directory)
+        return materialize_unbalanced_source_case(case, source_tool=source_tool, tmpdir=directory)
+
+    def validate(case: CanonicalCase, directory: Path) -> ValidationResult:
+        if balanced:
+            return validate_balanced_export(case, export_tool=export_tool, pandapower=pandapower, validator=validator,
+                                            pypsa=pypsa, cgmes_export=cgmes_export, cgmes_import=cgmes_import,
+                                            tmpdir=directory)
+        return validate_unbalanced_export(case, export_tool=export_tool, pandapower=pandapower, validator=validator,
+                                          tmpdir=directory)
+
+    imported_case = materialize(core_case, tmpdir)
+    first_export = (BALANCED_EXPORT_TOOLS if balanced else UNBALANCED_EXPORT_TOOLS)[0]
+    diagnostic_key = (imported_case.case_id, source_tool) if export_tool == first_export else None
+    diagnostic = diagnose_case(imported_case) if diagnostic_key is not None else None
+    result = validate(imported_case, tmpdir)
+
+    def at(lam: float) -> ValidationResult:
+        lam_dir = _lambda_dir(tmpdir, lam)
+        return validate(materialize(multi_op_checks.scale_case(core_case, lam), lam_dir), lam_dir)
+
+    record = validation_record(
+        case_id=imported_case.case_id, source_tool=source_tool, export_tool=export_tool,
+        model_type="balanced" if balanced else "unbalanced_3ph", result=result,
+        multi_op=run_multi_op(result, at, core_case, three_phase=not balanced), notes=CORE_NOTES[kind])
+    return record, diagnostic_key, diagnostic
+
+
+def _core_route_worker(args):
+    task, tmp_root = args
+    return core_route_record(task, Path(tmp_root))
+
+
+def run_core_routes(tasks: list[tuple[str, str, int, str]], tmp_root: Path):
+    """Run the core routes, in PMC_WORKERS processes (default 1: in this process), in task order."""
+    workers = max(1, int(os.environ.get("PMC_WORKERS", "1")))
+    if workers == 1:
+        return [core_route_record(task, tmp_root) for task in tasks]
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as pool:
+        return list(pool.map(_core_route_worker, [(task, str(tmp_root)) for task in tasks]))
 
 
 MULTI_OP_ENABLED = os.environ.get("PMC_MULTI_OP", "0") == "1"
