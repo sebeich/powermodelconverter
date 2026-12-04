@@ -160,6 +160,22 @@ def main(argv: list[str] | None = None, *, results_dir: Path = RESULTS_DIR) -> i
         _stamp(out_dir, "campaign-adapters", {"arguments": rest})
         return status
 
+    if args.experiment == "attributes":
+        from experiments.fault_injection.roundtrip import main as roundtrip
+
+        out_dir = results_dir / "attributes"
+        status = roundtrip(["--out", str(out_dir), *rest])
+        _stamp(out_dir, "attributes", {"arguments": rest})
+        return status
+
+    if args.experiment == "counts":
+        from experiments.fault_injection.counts import main as counts
+
+        out_dir = results_dir / "counts"
+        status = counts(["--out", str(out_dir), *rest])
+        _stamp(out_dir, "counts", {"arguments": rest})
+        return status
+
     print(f"experiment {args.experiment} ({EXPERIMENTS[args.experiment]}) is not implemented yet", file=sys.stderr)
     return 2
 

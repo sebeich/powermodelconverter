@@ -227,8 +227,17 @@ def test_runner_env_unknown_and_calibrate(tmp_path, monkeypatch, capsys):
     assert run.main(["--experiment", "env"], results_dir=tmp_path) == 0
     env = json.loads((tmp_path / "env.json").read_text())
     assert env["global_seed"] == run.GLOBAL_SEED and "pmc_git" in env
-    assert run.main(["--experiment", "attributes"], results_dir=tmp_path) == 2
-    assert "not implemented yet" in capsys.readouterr().err
+    import experiments.fault_injection.counts as counts_module
+    import experiments.fault_injection.roundtrip as roundtrip_module
+
+    seen = []
+    monkeypatch.setattr(roundtrip_module, "main", lambda argv: seen.append(("attributes", argv)) or 0)
+    monkeypatch.setattr(counts_module, "main", lambda argv: seen.append(("counts", argv)) or 0)
+    assert run.main(["--experiment", "attributes"], results_dir=tmp_path) == 0
+    assert run.main(["--experiment", "counts", "--baseline", "b.json"], results_dir=tmp_path) == 0
+    assert seen == [("attributes", ["--out", str(tmp_path / "attributes")]),
+                    ("counts", ["--out", str(tmp_path / "counts"), "--baseline", "b.json"])]
+    assert json.loads((tmp_path / "counts" / "provenance.json").read_text())["experiment"] == "counts"
 
     calls = []
     monkeypatch.setattr(calibrate, "main", lambda argv: calls.append(argv) or 0)
