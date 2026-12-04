@@ -141,3 +141,19 @@ def test_validation_routes_export_from_the_hub(tmp_path):
     result = report.validate_opendss_from_pandapower(case, ValidationService(attach_diagnostics=False), tmp_path)
     written = (tmp_path / f"{case.case_id}.dss").read_text()
     assert written != source.read_text() and result.checks["checks"]["dY"]["value"] is not None
+
+
+def test_antifloat_capacitance_of_a_source_file_is_imported_as_shunts():
+    """OpenDSS connects 0.5 * ppm * 1e-6 * S_rated (inductive) to ground per winding; pandapower gets shunts."""
+    from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+    from powermodelconverter.validation.engine import ValidationService
+
+    source = OPENDSS_CASES / "minimal_radial.dss"  # default ppm_antifloat = 1, 10 MVA transformer
+    importer = OpenDSSImportAdapter()
+    case = importer.import_case(source)
+    shunts = PandapowerAdapter().to_net(case).shunt.set_index("name")
+    assert shunts.loc["sub_antifloat_hv", "q_mvar"] == pytest.approx(0.5 * 1e-6 * 10.0)
+    assert shunts.loc["sub_antifloat_lv", "p_mw"] == 0.0
+    result = ValidationService(attach_diagnostics=False).validate_opendss_roundtrip(case, importer.solve_source_case(source))
+    assert result.checks["checks"]["dY"]["value"] < 1e-12
+    assert result.checks["checks"]["dY_shunt"]["value"] < 1e-8

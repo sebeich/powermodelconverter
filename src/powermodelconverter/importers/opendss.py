@@ -65,6 +65,7 @@ class _TransformerSpec:
     shift_degree: float
     vector_group: str
     i0_percent: float = 0.0
+    ppm_antifloat: float = 0.0
 
 
 class OpenDSSImportAdapter(ImportAdapter):
@@ -315,6 +316,22 @@ class OpenDSSImportAdapter(ImportAdapter):
                 si0_hv_partial=0.9,
                 shift_degree=spec.shift_degree,
             )
+            self._create_antifloat_shunts(net, bus_lookup, spec)
+
+    @staticmethod
+    def _create_antifloat_shunts(net: Any, bus_lookup: dict[str, int], spec: "_TransformerSpec") -> None:
+        """OpenDSS's ppm_antifloat as explicit shunts.
+
+        OpenDSS connects a small inductive admittance to ground at every winding
+        terminal so that no winding floats. Measured on its YPrim (pinned DSS C-API):
+        a pure susceptance consuming Q = 0.5 * ppm * 1e-6 * S_rated at 1 p.u. per
+        winding. pandapower has no such element, so it becomes a shunt.
+        """
+        if spec.ppm_antifloat <= 0:
+            return
+        q_mvar = 0.5 * spec.ppm_antifloat * 1e-6 * spec.sn_mva
+        for side, bus in zip(("hv", "lv"), spec.buses):
+            pp.create_shunt(net, bus=bus_lookup[bus], p_mw=0.0, q_mvar=q_mvar, name=f"{spec.name}_antifloat_{side}")
 
     def _reconcile_bus_nominal_voltages(self, net: Any) -> None:
         if not len(net.bus):
@@ -400,6 +417,10 @@ class OpenDSSImportAdapter(ImportAdapter):
                 imag_pct = float(dss.Properties.Value("%imag") or 0.0)
             except Exception:
                 imag_pct = 0.0
+            try:
+                ppm_antifloat = float(dss.Properties.Value("ppm_antifloat") or 0.0)
+            except Exception:
+                ppm_antifloat = 0.0
             pfe_kw = max(kva / 1000.0, 0.001) * noloadloss_pct / 100.0 * 1000.0
             conn_pri, conn_sec = self._transformer_connections()
             shift_degree = self._transformer_shift_degree(conn_pri, conn_sec)
@@ -423,6 +444,7 @@ class OpenDSSImportAdapter(ImportAdapter):
                     # %imag is the magnetising (reactive) current and %noloadloss the
                     # core-loss current; pandapower's i0_percent is their magnitude.
                     i0_percent=math.hypot(imag_pct, noloadloss_pct),
+                    ppm_antifloat=ppm_antifloat,
                     tap_pos=float(tap_pos_steps),
                     tap_neutral=0.0,
                     tap_min=float(tap_min),
