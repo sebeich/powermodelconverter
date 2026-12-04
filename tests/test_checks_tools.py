@@ -113,12 +113,6 @@ def test_opendss_extractor_on_ring_4bus(tmp_path):
     case = _ring_case()
     net, hub_flows, hub_y = _hub_balanced(case)
     path = Path(OpenDSSExportAdapter().export_case(case, tmp_path / "ring.dss"))
-    # The exporter does not set the base frequency (OpenDSS then assumes 60 Hz,
-    # pandapower's net is 50 Hz): a known exporter defect. Set it here so that this test checks
-    # the extractor, not the exporter.
-    text = path.read_text()
-    assert "basefrequency" not in text.lower(), "exporter now sets the frequency: drop this workaround"
-    path.write_text(text.replace("Clear\n", f"Clear\nSet DefaultBaseFrequency={float(net.f_hz)}\n", 1))
     importer = OpenDSSImportAdapter()
     with importer._prepared_source_path(Path(path).resolve()) as prepared:
         importer._compile(prepared)

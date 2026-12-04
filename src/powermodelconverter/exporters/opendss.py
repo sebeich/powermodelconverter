@@ -9,7 +9,9 @@ import pandas as pd
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.core.model import CanonicalCase
 from powermodelconverter.core.registry import register_target_routes
+from powermodelconverter.exporters.dss_common import transformer_dss_percentages
 from powermodelconverter.validation.tolerances import BALANCED_TOLERANCES
+
 
 
 class OpenDSSExportAdapter:
@@ -41,6 +43,9 @@ class OpenDSSExportAdapter:
         base_kv = float(source_bus.vn_kv)
         lines: list[str] = [
             "Clear",
+            # Line capacitances are written in nF: OpenDSS must solve at the
+            # net's frequency (it assumes 60 Hz otherwise).
+            f"Set DefaultBaseFrequency={float(net.f_hz):.12g}",
             "",
             f"New Circuit.{self._sanitize_name(case_id)} basekv={base_kv:.12g} pu={source_vm_pu:.12g} "
             f"phases=3 bus1={source_bus_name} angle={source_va_degree:.12g} "
@@ -57,9 +62,11 @@ class OpenDSSExportAdapter:
                 float(row.get("shift_degree", 0.0) or 0.0),
             )
             r_each = max(float(row.vkr_percent) / 2.0, 0.0)
+            x_percent, noloadloss, imag = transformer_dss_percentages(row)
             lines.extend(
                 [
-                    f"New Transformer.{name} phases=3 windings=2 XHL={float(row.vk_percent):.12g}",
+                    f"New Transformer.{name} phases=3 windings=2 XHL={x_percent:.12g} "
+                    f"%noloadloss={noloadloss:.12g} %imag={imag:.12g}",
                     f"~ wdg=1 bus={hv_bus_name} conn={hv_conn} kv={float(row.vn_hv_kv):.12g} "
                     f"kva={float(row.sn_mva) * 1000.0:.12g} %r={r_each:.12g}",
                     f"~ wdg=2 bus={lv_bus_name} conn={lv_conn} kv={float(row.vn_lv_kv):.12g} "

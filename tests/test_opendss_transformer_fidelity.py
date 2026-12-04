@@ -1,0 +1,117 @@
+"""OpenDSS / PowerModelsDistribution transformer and frequency fidelity.
+
+Regression tests for:
+- XHL is the leakage reactance: export writes sqrt(vk^2 - vkr^2), import reads
+  vk = sqrt(XHL^2 + %r^2) (both directions used vk = XHL before);
+- the base frequency is written on export and read on import (OpenDSS assumes
+  60 Hz when a file sets none, which scaled the line charging by 6/5);
+- the magnetising branch (pfe_kw, i0_percent <-> %noloadloss, %imag) survives
+  both directions.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import pandapower as pp
+import pandas as pd
+import pytest
+
+from powermodelconverter.core.model import CanonicalCase
+from powermodelconverter.exporters.dss_common import transformer_dss_percentages
+from powermodelconverter.exporters.opendss import OpenDSSExportAdapter
+from powermodelconverter.exporters.powermodels_distribution import PowerModelsDistributionAdapter
+from powermodelconverter.importers.opendss import OpenDSSImportAdapter
+
+OPENDSS_CASES = Path(__file__).resolve().parents[1] / "validation_cases/native/opendss"
+
+
+def _trafo_net(f_hz: float = 50.0, unbalanced: bool = False):
+    net = pp.create_empty_network(sn_mva=1.0, f_hz=f_hz)
+    hv = pp.create_bus(net, 20.0, name="HV")
+    lv = pp.create_bus(net, 0.4, name="LV")
+    far = pp.create_bus(net, 0.4, name="FAR")
+    pp.create_ext_grid(net, hv)
+    pp.create_transformer_from_parameters(net, hv, lv, sn_mva=0.63, vn_hv_kv=20.0, vn_lv_kv=0.4, vkr_percent=1.2,
+                                          vk_percent=6.0, pfe_kw=1.4, i0_percent=0.6, name="T1",
+                                          vector_group="Dyn", shift_degree=150)
+    pp.create_line_from_parameters(net, lv, far, 0.3, 0.2, 0.08, 260.0, 0.3, name="L1", r0_ohm_per_km=0.6,
+                                   x0_ohm_per_km=0.24, c0_nf_per_km=130.0)
+    if unbalanced:
+        pp.create_asymmetric_load(net, far, p_a_mw=0.08, q_a_mvar=0.02, p_b_mw=0.05, q_b_mvar=0.01,
+                                  p_c_mw=0.07, q_c_mvar=0.02)
+    else:
+        pp.create_load(net, far, p_mw=0.2, q_mvar=0.05)
+    return net
+
+
+def test_transformer_dss_percentages():
+    row = pd.Series({"vk_percent": 6.0, "vkr_percent": 1.2, "sn_mva": 0.63, "pfe_kw": 1.4, "i0_percent": 0.6})
+    x, noloadloss, imag = transformer_dss_percentages(row)
+    assert x == pytest.approx(math.sqrt(6.0**2 - 1.2**2))
+    assert noloadloss == pytest.approx(100 * 1.4 / 630.0)
+    assert imag == pytest.approx(math.sqrt(0.6**2 - noloadloss**2))
+    lossless = pd.Series({"vk_percent": 4.0, "vkr_percent": 0.0, "sn_mva": 1.0})
+    assert transformer_dss_percentages(lossless) == (4.0, 0.0, 0.0)
+    # i0 smaller than the loss current (inconsistent data): no negative magnetising current
+    odd = pd.Series({"vk_percent": 4.0, "vkr_percent": 5.0, "sn_mva": 1.0, "pfe_kw": 10.0, "i0_percent": 0.1})
+    assert transformer_dss_percentages(odd) == (0.0, 1.0, 0.0)
+
+
+@pytest.mark.parametrize("exporter, suffix", [(OpenDSSExportAdapter, "dss"), (PowerModelsDistributionAdapter, "pmd")])
+def test_exported_dss_sets_frequency_reactance_and_magnetising_branch(tmp_path, exporter, suffix):
+    unbalanced = exporter is PowerModelsDistributionAdapter  # the PMD writer handles unbalanced cases only
+    case = CanonicalCase.from_pandapower(case_id="t", source_format="pandapower", net=_trafo_net(unbalanced=unbalanced))
+    adapter = exporter()
+    write = adapter.export_case if hasattr(adapter, "export_case") else adapter.export_input
+    text = Path(write(case, tmp_path / f"t.{suffix}.dss")).read_text()
+    lines = text.splitlines()
+    frequency = next(i for i, line in enumerate(lines) if line.startswith("Set DefaultBaseFrequency="))
+    circuit = next(i for i, line in enumerate(lines) if line.startswith("New Circuit."))
+    assert frequency < circuit and lines[frequency] == "Set DefaultBaseFrequency=50"
+    trafo = next(line for line in lines if line.startswith("New Transformer.T1"))
+    assert f"XHL={math.sqrt(36 - 1.44):.12g}" in trafo
+    assert "%noloadloss=" in trafo and "%imag=" in trafo
+
+
+def test_importer_reads_impedance_magnitude_and_frequency_of_a_native_file():
+    from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+
+    net = PandapowerAdapter().to_net(OpenDSSImportAdapter().import_case(OPENDSS_CASES / "minimal_radial.dss"))
+    trafo = net.trafo.iloc[0]
+    # minimal_radial.dss: XHL=6, %r=0.5 per winding, no frequency set -> 60 Hz
+    assert trafo.vk_percent == pytest.approx(math.hypot(6.0, 1.0))
+    assert trafo.vkr_percent == pytest.approx(1.0)
+    assert trafo.i0_percent == 0.0
+    assert float(net.f_hz) == 60.0
+
+
+def test_pandapower_opendss_pandapower_round_trip_preserves_the_transformer(tmp_path):
+    from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+
+    source = _trafo_net(f_hz=50.0)
+    case = CanonicalCase.from_pandapower(case_id="t", source_format="pandapower", net=source)
+    path = OpenDSSExportAdapter().export_case(case, tmp_path / "t.dss")
+    back = PandapowerAdapter().to_net(OpenDSSImportAdapter().import_case(path))
+    assert float(back.f_hz) == 50.0
+    original, reimported = source.trafo.iloc[0], back.trafo.iloc[0]
+    for column in ("vk_percent", "vkr_percent", "pfe_kw", "i0_percent", "sn_mva", "vn_hv_kv", "vn_lv_kv"):
+        assert float(reimported[column]) == pytest.approx(float(original[column]), rel=1e-9), column
+    line = back.line.iloc[0]
+    assert float(line.c_nf_per_km) == pytest.approx(260.0, rel=1e-9)
+
+
+def test_base_frequency_does_not_leak_between_files(tmp_path):
+    """OpenDSS keeps DefaultBaseFrequency across ClearAll; the importer must reset it."""
+    from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+
+    case = CanonicalCase.from_pandapower(case_id="t", source_format="pandapower", net=_trafo_net(f_hz=50.0))
+    importer = OpenDSSImportAdapter()
+    importer.import_case(OpenDSSExportAdapter().export_case(case, tmp_path / "fifty.dss"))  # sets 50 Hz
+    native = PandapowerAdapter().to_net(importer.import_case(OPENDSS_CASES / "minimal_radial.dss"))
+    assert float(native.f_hz) == 60.0
+    snapshot = importer.solve_source_case(OPENDSS_CASES / "minimal_radial.dss")
+    import opendssdirect as dss
+
+    assert dss.Solution.Frequency() == 60.0 and snapshot.voltages

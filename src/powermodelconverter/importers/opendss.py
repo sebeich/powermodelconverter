@@ -64,6 +64,7 @@ class _TransformerSpec:
     is_regulator: bool
     shift_degree: float
     vector_group: str
+    i0_percent: float = 0.0
 
 
 class OpenDSSImportAdapter(ImportAdapter):
@@ -116,6 +117,10 @@ class OpenDSSImportAdapter(ImportAdapter):
 
     def _compile(self, path: Path) -> None:
         dss.Basic.ClearAll()
+        # DefaultBaseFrequency is global to the OpenDSS engine and survives
+        # ClearAll: a file that sets none must still get OpenDSS's documented
+        # 60 Hz, not whatever the previously compiled file set.
+        dss.Command("Set DefaultBaseFrequency=60")
         previous_cwd = Path.cwd()
         try:
             os.chdir(path.parent)
@@ -154,7 +159,9 @@ class OpenDSSImportAdapter(ImportAdapter):
                     requested.symlink_to(resolved)
 
     def _build_pandapower_net(self, case_id: str, *, is_unbalanced: bool) -> Any:
-        net = pp.create_empty_network(sn_mva=1.0, f_hz=60.0, name=case_id)
+        # The circuit's base frequency (OpenDSS defaults to 60 Hz when a file sets
+        # none); line capacitances are given in nF, so pandapower needs the same f.
+        net = pp.create_empty_network(sn_mva=1.0, f_hz=float(dss.Solution.Frequency()) or 60.0, name=case_id)
         bus_lookup = self._create_buses(net)
         self._create_ext_grids(net, bus_lookup)
         self._create_lines(net, bus_lookup, is_unbalanced=is_unbalanced)
@@ -291,7 +298,7 @@ class OpenDSSImportAdapter(ImportAdapter):
                 vk_percent=spec.vk_percent,
                 vkr_percent=spec.vkr_percent,
                 pfe_kw=spec.pfe_kw,
-                i0_percent=0.0,
+                i0_percent=spec.i0_percent,
                 tap_pos=spec.tap_pos,
                 tap_neutral=spec.tap_neutral,
                 tap_min=spec.tap_min,
@@ -389,6 +396,10 @@ class OpenDSSImportAdapter(ImportAdapter):
                 noloadloss_pct = float(dss.Properties.Value("%noloadloss") or 0.0)
             except Exception:
                 noloadloss_pct = 0.0
+            try:
+                imag_pct = float(dss.Properties.Value("%imag") or 0.0)
+            except Exception:
+                imag_pct = 0.0
             pfe_kw = max(kva / 1000.0, 0.001) * noloadloss_pct / 100.0 * 1000.0
             conn_pri, conn_sec = self._transformer_connections()
             shift_degree = self._transformer_shift_degree(conn_pri, conn_sec)
@@ -404,9 +415,14 @@ class OpenDSSImportAdapter(ImportAdapter):
                     sn_mva=max(kva / 1000.0, 0.001),
                     vn_hv_kv=vn_hv_kv,
                     vn_lv_kv=vn_lv_kv,
-                    vk_percent=max(xhl, 0.001),
+                    # XHL is the leakage reactance; pandapower's vk_percent is the
+                    # short-circuit impedance magnitude including the winding resistance.
+                    vk_percent=max(math.hypot(xhl, percent_r), 0.001),
                     vkr_percent=max(percent_r, 0.0),
                     pfe_kw=pfe_kw,
+                    # %imag is the magnetising (reactive) current and %noloadloss the
+                    # core-loss current; pandapower's i0_percent is their magnitude.
+                    i0_percent=math.hypot(imag_pct, noloadloss_pct),
                     tap_pos=float(tap_pos_steps),
                     tap_neutral=0.0,
                     tap_min=float(tap_min),
@@ -443,6 +459,7 @@ class OpenDSSImportAdapter(ImportAdapter):
                     vk_percent=max(max(item.vk_percent for item in group), 0.3),
                     vkr_percent=max(max(item.vkr_percent for item in group), 0.003),
                     pfe_kw=sum(item.pfe_kw for item in group),
+                    i0_percent=max(item.i0_percent for item in group),
                     tap_pos=sum(item.tap_pos for item in group) / len(group),
                     tap_neutral=0.0,
                     tap_min=min(item.tap_min for item in group),
