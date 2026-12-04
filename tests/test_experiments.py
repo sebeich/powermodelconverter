@@ -333,7 +333,7 @@ def test_runner_sweep_uses_calibration_and_campaign_outputs(tmp_path, monkeypatc
     calls = []
     monkeypatch.setattr(sweep, "main", lambda argv: calls.append(argv) or 0)
     assert run.main(["--experiment", "sweep"], results_dir=tmp_path) == 0
-    assert calls[0][:4] == ["--inventory", str(tmp_path / "calibration" / "inventory_residuals.csv"),
+    assert calls[0][:4] == ["--inventory", str(tmp_path / "calibration_current" / "inventory_residuals.csv"),
                             "--mutants", str(tmp_path / "campaign" / "mutants.csv")]
 
 

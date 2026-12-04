@@ -69,6 +69,18 @@ def _inventory_class(row: dict[str, Any], key: str) -> str | None:
     return row.get("route_class") if key in C2_KEYS else (row.get("check_class") or row.get("route_class"))
 
 
+def record_tolerances(row: dict[str, Any], tolerances: dict[str, dict[str, float | None]], route_class: str,
+                      s: float, which: str) -> dict[str, float | None]:
+    """An inventory record's tolerances: dS/dV from its route class, the new checks from its
+    check class; only the tolerances of ``route_class`` are scaled."""
+    out: dict[str, float | None] = {}
+    for key in TOLERANCE_KEYS:
+        cls = _inventory_class(row, key)
+        base = tolerances.get(cls, {}).get(key)
+        out[key] = base * s if (base is not None and cls == route_class and which in ("all", key)) else base
+    return out
+
+
 def sweep(inventory: list[dict[str, Any]], mutants: list[dict[str, Any]],
           tolerances: dict[str, dict[str, float | None]]) -> list[dict[str, Any]]:
     passing = [r for r in inventory if str(r.get("passing")).lower() == "true" and r.get("route_class")]
@@ -83,7 +95,8 @@ def sweep(inventory: list[dict[str, Any]], mutants: list[dict[str, Any]],
                 for check_set in ("C2", "C6"):
                     if check_set == "C2" and which not in ("all",) + C2_KEYS:
                         continue
-                    fails = [inventory_fails(r, tol, check_set) for r in inv]
+                    fails = [inventory_fails(r, record_tolerances(r, tolerances, route_class, s, which), check_set)
+                             for r in inv]
                     hits = [detections(r, tol)[check_set] for r in muts]
                     out.append({"route_class": route_class, "check_set": check_set, "which_tolerance_scaled": which,
                                 "s": s, "fp_rate": sum(fails) / len(fails) if fails else None,
@@ -93,8 +106,10 @@ def sweep(inventory: list[dict[str, Any]], mutants: list[dict[str, Any]],
     return out
 
 
-def stable_ranges(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Per (route class, check set, scaled tolerance): the s-range around 1 with unchanged decisions."""
+def stable_ranges(rows: list[dict[str, Any]], detection_band: float = 0.01) -> list[dict[str, Any]]:
+    """Per (route class, check set, scaled tolerance): the s-range around 1 within which the
+    false-positive rate stays as at s = 1 and the detection rate within +/- detection_band
+    (absolute) of its value at s = 1. Also the narrower range with every decision unchanged."""
     groups: dict[tuple, list[dict[str, Any]]] = {}
     for row in rows:
         groups.setdefault((row["route_class"], row["check_set"], row["which_tolerance_scaled"]), []).append(row)
@@ -102,16 +117,26 @@ def stable_ranges(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for key, members in sorted(groups.items()):
         members.sort(key=lambda r: r["s"])
         nominal = min(members, key=lambda r: abs(math.log(r["s"])))
-        same = [r["_fails"] == nominal["_fails"] and r["_hits"] == nominal["_hits"] for r in members]
-        i = members.index(nominal)
-        low = i
-        while low > 0 and same[low - 1]:
-            low -= 1
-        high = i
-        while high < len(members) - 1 and same[high + 1]:
-            high += 1
+        def span(ok: list[bool]) -> tuple[float, float]:
+            i = members.index(nominal)
+            low = i
+            while low > 0 and ok[low - 1]:
+                low -= 1
+            high = i
+            while high < len(members) - 1 and ok[high + 1]:
+                high += 1
+            return members[low]["s"], members[high]["s"]
+
+        identical = [r["_fails"] == nominal["_fails"] and r["_hits"] == nominal["_hits"] for r in members]
+        banded = [r["fp_rate"] == nominal["fp_rate"]
+                  and (r["detection_rate"] is None or nominal["detection_rate"] is None
+                       or abs(r["detection_rate"] - nominal["detection_rate"]) <= detection_band)
+                  for r in members]
+        s_low, s_high = span(banded)
+        exact_low, exact_high = span(identical)
         out.append({"route_class": key[0], "check_set": key[1], "which_tolerance_scaled": key[2],
-                    "s_low": members[low]["s"], "s_high": members[high]["s"],
+                    "detection_band": detection_band, "s_low": s_low, "s_high": s_high,
+                    "s_low_identical": exact_low, "s_high_identical": exact_high,
                     "fp_rate_at_1": nominal["fp_rate"], "detection_rate_at_1": nominal["detection_rate"]})
     return out
 

@@ -102,15 +102,18 @@ def run_julia_pmd(
     julia_script: str | Path,
     julia_depot: str | Path,
     julia_project: str | Path,
+    formulation: str | None = None,
 ) -> dict[str, Any]:
+    """formulation: PMD power-flow formulation (ACPU default, ACRU, IVRU)."""
     env = {
         **os.environ,
         "JULIA_DEPOT_PATH": str(julia_depot),
         "JULIA_PROJECT": str(julia_project),
     }
-    command = [julia_binary, str(julia_script), str(pmd_input_path)]
+    args = [str(pmd_input_path)] + ([formulation] if formulation else [])
+    command = [julia_binary, str(julia_script), *args]
     if julia_server.enabled():
-        return julia_server.call(julia_script, [str(pmd_input_path)], julia_binary=julia_binary,
+        return julia_server.call(julia_script, args, julia_binary=julia_binary,
                                  project=Path(julia_project), depot=Path(julia_depot),
                                  backend_name="PowerModelsDistribution")
     completed = subprocess.run(command, capture_output=True, text=True, env=env, check=False)

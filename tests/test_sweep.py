@@ -53,7 +53,7 @@ def test_sweep_rates_and_stable_range():
     ranges = sweep.stable_ranges(rows)
     c2 = next(r for r in ranges if r["check_set"] == "C2" and r["which_tolerance_scaled"] == "all")
     # grid points: fp appears at s = 0.398 (4e-4 / 1e-3); the dV detection (3e-3) is lost at s = 3.16
-    assert c2["s_low"] == pytest.approx(0.501187) and c2["s_high"] == pytest.approx(2.51189)
+    assert c2["s_low_identical"] == pytest.approx(0.501187) and c2["s_high_identical"] == pytest.approx(2.51189)
 
 
 def test_main_writes_both_files(tmp_path):
@@ -70,3 +70,12 @@ def test_main_writes_both_files(tmp_path):
         writer.writerow(row)
     assert sweep.main(["--inventory", str(inventory), "--mutants", str(mutants), "--out", str(tmp_path / "o")]) == 0
     assert (tmp_path / "o" / "tolerance_sweep.csv").exists() and (tmp_path / "o" / "tolerance_stable_ranges.csv").exists()
+
+
+def test_record_tolerances_use_route_class_for_dS_dV_and_check_class_for_new_checks():
+    tolerances = {"balanced": TOL, "opendss_balanced": {**TOL, "tau_Sbr": 5e-4}}
+    row = {"route_class": "balanced", "check_class": "opendss_balanced"}
+    tol = sweep.record_tolerances(row, tolerances, "balanced", 2.0, "all")
+    assert tol["slack_mva"] == pytest.approx(2e-3) and tol["tau_Sbr"] == pytest.approx(5e-4)  # only balanced scaled
+    tol = sweep.record_tolerances(row, tolerances, "opendss_balanced", 2.0, "tau_Sbr")
+    assert tol["tau_Sbr"] == pytest.approx(1e-3) and tol["slack_mva"] == pytest.approx(1e-3)

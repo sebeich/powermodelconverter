@@ -135,9 +135,17 @@ def main(argv: list[str] | None = None, *, results_dir: Path = RESULTS_DIR) -> i
         from experiments.fault_injection.sweep import main as sweep
 
         out_dir = results_dir / "sweep"
-        status = sweep(["--inventory", str(results_dir / "calibration" / "inventory_residuals.csv"),
+        status = sweep(["--inventory", str(results_dir / "calibration_current" / "inventory_residuals.csv"),
                         "--mutants", str(results_dir / "campaign" / "mutants.csv"), "--out", str(out_dir), *rest])
         _stamp(out_dir, "sweep", {"arguments": rest})
+        return status
+
+    if args.experiment == "tolerance-study":
+        from experiments.fault_injection.tolerance_study import main as study
+
+        out_dir = results_dir / "tolerance_study"
+        status = study(["--out", str(out_dir), *rest])
+        _stamp(out_dir, "tolerance-study", {"arguments": rest})
         return status
 
     print(f"experiment {args.experiment} ({EXPERIMENTS[args.experiment]}) is not implemented yet", file=sys.stderr)

@@ -5,28 +5,39 @@ using PowerModelsDistribution
 function build_node_results(solution)
     node_results = Dict{String, Any}()
     for (bus_id, bus_data) in solution["bus"]
-        vm = bus_data["vm"]
-        va = bus_data["va"]
-        for (idx, (vm_phase, va_phase)) in enumerate(zip(vm, va))
-            angle = deg2rad(Float64(va_phase))
-            node_results["$(bus_id).$(idx)"] = Dict(
-                "vm_pu_real" => Float64(vm_phase) * cos(angle),
-                "vm_pu_imag" => Float64(vm_phase) * sin(angle),
-            )
+        if haskey(bus_data, "vm")
+            vm = bus_data["vm"]
+            va = bus_data["va"]
+            for (idx, (vm_phase, va_phase)) in enumerate(zip(vm, va))
+                angle = deg2rad(Float64(va_phase))
+                node_results["$(bus_id).$(idx)"] = Dict(
+                    "vm_pu_real" => Float64(vm_phase) * cos(angle),
+                    "vm_pu_imag" => Float64(vm_phase) * sin(angle),
+                )
+            end
+        else  # rectangular formulations report vr, vi
+            for (idx, (vr, vi)) in enumerate(zip(bus_data["vr"], bus_data["vi"]))
+                node_results["$(bus_id).$(idx)"] = Dict("vm_pu_real" => Float64(vr), "vm_pu_imag" => Float64(vi))
+            end
         end
     end
     return node_results
 end
 
 function run_case(args::Vector{String}=ARGS)
-    if length(args) != 1
-        error("Usage: run_powermodels_distribution_pf.jl <distribution_input_path>")
+    if !(1 <= length(args) <= 2)
+        error("Usage: run_powermodels_distribution_pf.jl <distribution_input_path> [ACPU|ACRU|IVRU]")
     end
 
     case_path = args[1]
+    # Power-flow formulation; ACPU (polar voltages, power balance) is the default.
+    formulations = Dict("ACPU" => PowerModelsDistribution.ACPUPowerModel,
+                        "ACRU" => PowerModelsDistribution.ACRUPowerModel,
+                        "IVRU" => PowerModelsDistribution.IVRUPowerModel)
+    formulation = formulations[length(args) == 2 ? args[2] : "ACPU"]
     result_si = PowerModelsDistribution.solve_mc_pf(
         case_path,
-        PowerModelsDistribution.ACPUPowerModel,
+        formulation,
         Ipopt.Optimizer,
     )
     status = string(get(result_si, "termination_status", ""))
@@ -36,7 +47,7 @@ function run_case(args::Vector{String}=ARGS)
 
     result_pu = PowerModelsDistribution.solve_mc_pf(
         case_path,
-        PowerModelsDistribution.ACPUPowerModel,
+        formulation,
         Ipopt.Optimizer;
         make_si=false,
     )
