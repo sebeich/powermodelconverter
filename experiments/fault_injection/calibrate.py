@@ -398,7 +398,8 @@ def write_outputs(rows, stats, proposal, exclusions, out_dir: Path, report_path:
                 continue
             lines.append(f"| {route_class} | {metric} | {item['n_used']} | {_fmt(item['max_observed'])} | "
                          f"{_fmt(item['tau'])} | {_fmt(item['current'])} | {_fmt(item['current_over_rule'])} |")
-    lines += ["", "`current / rule` > 1: the existing bound is looser than the rule would give. "
+    lines += ["", "Report only: the existing dS and dV tolerances are kept as defined; this table shows what the "
+              "rule would give. `current / rule` > 1: the existing bound is looser than the rule would give. "
               "< 1: the rule would be looser than the existing bound, i.e. some passing records sit within a "
               "factor k of the existing bound.", ""]
     (out_dir / "tolerance_derivation.md").write_text("\n".join(lines) + "\n")

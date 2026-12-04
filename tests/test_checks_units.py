@@ -355,3 +355,14 @@ def test_admittance_checks_report_entries_and_shunts_together():
     missing = cert.admittance_checks(y, ToolState("c"), "balanced")
     assert [o.status for o in missing] == [cert.NA, cert.NA]
     assert cert.admittance_check(y, shunted, "balanced").name == "dY"
+
+
+def test_existing_tolerances_are_unchanged():
+    """The dS/dV bounds are fixed; only the new checks' tolerances are calibrated."""
+    from powermodelconverter.validation import tolerances as t
+
+    assert t.BALANCED_TOLERANCES == {"slack_mva": 1e-3, "voltage_pu": 1e-3}
+    assert t.UNBALANCED_PP_TOLERANCES == {"slack_mva": 1e-3, "voltage_pu": 1e-3}
+    assert t.UNBALANCED_PMD_TOLERANCES == {"slack_mva": 1e-3, "voltage_pu": 5e-3}
+    assert t.OPENDSS_BALANCED_TOLERANCES == {"slack_mva": 1.1e-1, "voltage_pu": 1e-3}
+    assert t.OPENDSS_UNBALANCED_TOLERANCES == {"slack_mva": 1e-3, "voltage_pu": 1.6e-3}
