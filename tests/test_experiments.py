@@ -287,3 +287,13 @@ def test_new_metrics_are_grouped_by_check_class():
     assert proposal["opendss_balanced"]["dS_br"]["max_observed"] == 2e-4
     assert proposal["balanced"]["dS_br"]["max_observed"] == 1e-7  # the OpenDSS record does not loosen it
     assert proposal["balanced"]["dS"]["n_used"] == 2
+
+
+def test_runner_historical(tmp_path, monkeypatch):
+    from experiments.fault_injection import historical
+
+    calls = []
+    monkeypatch.setattr(historical, "main", lambda argv: calls.append(argv) or 0)
+    assert run.main(["--experiment", "historical", "--only", "H5"], results_dir=tmp_path) == 0
+    assert calls == [["--out", str(tmp_path / "historical"), "--only", "H5"]]
+    assert json.loads((tmp_path / "historical" / "provenance.json").read_text())["experiment"] == "historical"

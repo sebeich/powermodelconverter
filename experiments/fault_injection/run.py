@@ -83,6 +83,14 @@ def main(argv: list[str] | None = None, *, results_dir: Path = RESULTS_DIR) -> i
         _stamp(out_dir, "calibrate", {"arguments": rest})
         return status
 
+    if args.experiment == "historical":
+        from experiments.fault_injection.historical import main as historical
+
+        out_dir = results_dir / "historical"
+        status = historical(["--out", str(out_dir), *rest])
+        _stamp(out_dir, "historical", {"arguments": rest})
+        return status
+
     print(f"experiment {args.experiment} ({EXPERIMENTS[args.experiment]}) is not implemented yet", file=sys.stderr)
     return 2
 
