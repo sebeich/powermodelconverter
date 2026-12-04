@@ -424,7 +424,9 @@ class OpenDSSImportAdapter(ImportAdapter):
             pfe_kw = max(kva / 1000.0, 0.001) * noloadloss_pct / 100.0 * 1000.0
             conn_pri, conn_sec = self._transformer_connections()
             shift_degree = self._transformer_shift_degree(conn_pri, conn_sec)
-            vector_group = self._transformer_vector_group(conn_pri, conn_sec)
+            bus_specs = dss.CktElement.BusNames()[:2]
+            grounded = tuple(self._neutral_grounded(spec, phase_count) for spec in bus_specs)
+            vector_group = self._transformer_vector_group(conn_pri, conn_sec, grounded)
             tap_step_percent = ((max_tap - min_tap) / num_taps) * 100.0 if num_taps else 0.0
             tap_pos_steps = int(round((tap_pos - 1.0) / (tap_step_percent / 100.0))) if tap_step_percent else 0
             tap_min = int(round((min_tap - 1.0) / (tap_step_percent / 100.0))) if tap_step_percent else 0
@@ -522,18 +524,26 @@ class OpenDSSImportAdapter(ImportAdapter):
             return -30.0
         return 0.0
 
-    def _transformer_vector_group(self, primary: str, secondary: str) -> str:
+    @staticmethod
+    def _neutral_grounded(bus_spec: str, phases: int) -> bool:
+        """Whether a wye winding's neutral is on node 0 (ground).
+
+        OpenDSS connects the conductor after the phase conductors to node 0 unless
+        the bus specification names another node (``bus.1.2.3.4``)."""
+        nodes = [node for node in str(bus_spec).split(".")[1:] if node.strip()]
+        neutral = nodes[phases] if len(nodes) > phases else "0"
+        return neutral.strip() == "0"
+
+    def _transformer_vector_group(
+        self, primary: str, secondary: str, grounded: tuple[bool, ...] = (True, True)
+    ) -> str:
         primary = self._normalize_transformer_connection(primary)
         secondary = self._normalize_transformer_connection(secondary)
-        if primary == "delta" and secondary == "wye":
-            return "Dyn"
-        if primary == "wye" and secondary == "delta":
-            return "Yd"
-        if primary == "wye" and secondary == "wye":
-            return "Yyn"
-        if primary == "delta" and secondary == "delta":
-            return "Dd"
-        return "Yyn"
+        hv_grounded = grounded[0] if grounded else True
+        lv_grounded = grounded[1] if len(grounded) > 1 else True
+        hv = "D" if primary == "delta" else ("YN" if hv_grounded else "Y")
+        lv = "d" if secondary == "delta" else ("yn" if lv_grounded else "y")
+        return hv + lv
 
     def _create_loads(self, net: Any, bus_lookup: dict[str, int]) -> None:
         if not dss.Loads.First():

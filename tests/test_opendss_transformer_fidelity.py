@@ -198,6 +198,36 @@ def test_shunt_lines_skip_out_of_service_and_use_the_step():
                      "New Reactor.shunt_CAP_p phases=3 bus1=B R=10000 X=0"]
 
 
+def test_inductive_shunts_can_be_written_as_negative_capacitors():
+    from powermodelconverter.exporters.dss_common import shunt_dss_lines
+
+    net = _shunt_net()
+    default = shunt_dss_lines(net, lambda name, idx: str(name), lambda s: s)
+    assert "New Reactor.shunt_REAC_q phases=3 bus1=A kv=20 kvar=400" in default
+    pmd = shunt_dss_lines(net, lambda name, idx: str(name), lambda s: s, inductive_as_capacitor=True)
+    assert "New Capacitor.shunt_REAC_q phases=3 bus1=A kv=20 kvar=-400" in pmd
+    assert "New Capacitor.shunt_CAP_q phases=3 bus1=B kv=20 kvar=1500" in pmd  # capacitors unchanged
+
+
+def test_negative_capacitor_has_the_reactor_admittance_in_opendss(tmp_path):
+    import numpy as np
+    import opendssdirect as dss
+
+    def yprim(element: str) -> np.ndarray:
+        dss.Circuit.SetActiveElement(element)
+        y = np.asarray(dss.CktElement.YPrim())
+        return y[0::2] + 1j * y[1::2]
+
+    head = "Clear\nNew Circuit.t basekv=20 bus1=A\n"
+    (tmp_path / "r.dss").write_text(head + "New Reactor.x phases=3 bus1=A kv=20 kvar=400\nSolve\n")
+    (tmp_path / "c.dss").write_text(head + "New Capacitor.x phases=3 bus1=A kv=20 kvar=-400\nSolve\n")
+    dss.Text.Command(f"Redirect {tmp_path / 'r.dss'}")
+    reactor = yprim("Reactor.x")
+    dss.Text.Command(f"Redirect {tmp_path / 'c.dss'}")
+    np.testing.assert_allclose(yprim("Capacitor.x"), reactor, rtol=1e-12, atol=1e-15)
+    assert reactor[0].imag < 0  # inductive
+
+
 def test_loads_stay_constant_power_at_low_voltage(tmp_path):
     """OpenDSS turns a model=1 load into constant impedance below Vminpu (default 0.95); pandapower does not."""
     import pandapower as pp
@@ -254,3 +284,40 @@ def test_winding_taps_and_refusals():
     assert transformer_winding_taps(pd.Series({**base, "tap_pos": float("nan")})) == (1.0, 1.0)
     with pytest.raises(ValueError, match="phase-shifting"):
         transformer_winding_taps(pd.Series({**base, "tap_step_degree": 1.0}))
+
+
+@pytest.mark.parametrize("spec, phases, grounded", [
+    ("lv", 3, True), ("lv.1.2.3", 3, True), ("lv.1.2.3.0", 3, True), ("lv.1.2.3.4", 3, False),
+    ("lv.1.0", 1, True), ("lv.1.4", 1, False),
+])
+def test_neutral_grounded_reads_the_node_after_the_phases(spec, phases, grounded):
+    assert OpenDSSImportAdapter._neutral_grounded(spec, phases) is grounded
+
+
+@pytest.mark.parametrize("conns, grounded, group", [
+    (("wye", "wye"), (True, True), "YNyn"), (("wye", "wye"), (False, True), "Yyn"),
+    (("wye", "wye"), (True, False), "YNy"), (("wye", "delta"), (True, True), "YNd"),
+    (("wye", "delta"), (False, True), "Yd"), (("delta", "wye"), (True, True), "Dyn"),
+    (("delta", "wye"), (True, False), "Dy"), (("delta", "delta"), (True, True), "Dd"),
+])
+def test_vector_group_follows_connection_and_grounding(conns, grounded, group):
+    assert OpenDSSImportAdapter()._transformer_vector_group(*conns, grounded) == group
+
+
+def test_grounded_wye_wye_transformer_imports_as_ynyn_and_solves_three_phase(tmp_path):
+    """OpenDSS grounds a wye neutral on node 0 by default; the import labelled it Yyn,
+    which pandapower's three-phase power flow refuses."""
+    net = _trafo_net(unbalanced=True)
+    net.trafo.loc[:, ["vector_group", "shift_degree"]] = ["YNyn", 0.0]
+    for column, value in (("vk0_percent", 6.0), ("vkr0_percent", 1.2), ("mag0_percent", 100.0), ("mag0_rx", 0.0),
+                          ("si0_hv_partial", 0.9)):
+        net.trafo[column] = value
+    net.ext_grid["s_sc_max_mva"], net.ext_grid["rx_max"] = 1000.0, 0.1
+    net.ext_grid["x0x_max"], net.ext_grid["r0x0_max"] = 1.0, 0.1
+    case = CanonicalCase.from_pandapower(case_id="ynyn", source_format="pandapower", net=net)
+    path = OpenDSSExportAdapter().export_case(case, tmp_path / "ynyn.dss", from_hub=True)
+    from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+
+    imported = OpenDSSImportAdapter().import_case(path)
+    assert PandapowerAdapter().to_net(imported).trafo.vector_group.tolist() == ["YNyn"]
+    PandapowerAdapter().run_power_flow_3ph(imported)  # raised NotImplementedError for "Yyn"

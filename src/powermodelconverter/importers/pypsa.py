@@ -13,6 +13,10 @@ import pypsa
 from powermodelconverter.core.contracts import ImportAdapter
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.core.model import CanonicalCase
+from powermodelconverter.exporters.support import active_elements, refuse_unsupported
+
+# element tables the PyPSA writer represents
+PYPSA_TABLES = ("line", "trafo", "shunt", "load", "ext_grid", "gen", "sgen")
 
 
 @dataclass(slots=True)
@@ -76,7 +80,8 @@ class PypsaAdapter:
     def to_net(self, case: CanonicalCase) -> pypsa.Network:
         if case.is_unbalanced:
             raise ValueError("PyPSA export is only supported for balanced cases.")
-        net = self._pandapower.to_net(case)
+        net = active_elements(self._pandapower.to_net(case))
+        refuse_unsupported(net, PYPSA_TABLES, "PyPSA")
         normalized = self._normalize_pandapower_names(net)
         network = self.pandapower_to_pypsa(normalized)
         self._assert_supported_pypsa_network(network)
@@ -207,12 +212,17 @@ class PypsaAdapter:
         for _, row in net.gen.iterrows():
             generator_name = str(row["name"])
             bus_name = bus_names[int(row.bus)]
+            p_nom = max(float(row.max_p_mw), abs(float(row.p_mw)), 0.0) if "max_p_mw" in row and pd.notna(row.max_p_mw) else abs(float(row.p_mw))
+            # the active-power box as per-unit of p_nom (PyPSA's representation)
+            p_min_pu = (float(row.min_p_mw) / p_nom if "min_p_mw" in row and pd.notna(row.min_p_mw) and p_nom > 0
+                        else 0.0)
             network.add(
                 "Generator",
                 generator_name,
                 bus=bus_name,
                 control="PV",
-                p_nom=max(float(row.max_p_mw), abs(float(row.p_mw)), 0.0) if "max_p_mw" in row and pd.notna(row.max_p_mw) else abs(float(row.p_mw)),
+                p_nom=p_nom,
+                p_min_pu=p_min_pu,
                 p_set=float(row.p_mw),
                 q_set=0.0,
             )
@@ -614,7 +624,10 @@ def _pypsa_generator_limits(row: Any) -> dict[str, float]:
     """
     limits: dict[str, float] = {}
     capacity = None
-    for attribute in ("p_nom_opt", "p_nom"):
+    # p_nom_opt is the optimised capacity of an extendable unit; for a fixed unit
+    # (and in any network that was never optimised) it is PyPSA's default 0.
+    extendable = "p_nom_extendable" in row and pd.notna(row["p_nom_extendable"]) and bool(row["p_nom_extendable"])
+    for attribute in (("p_nom_opt", "p_nom") if extendable else ("p_nom",)):
         if attribute in row and pd.notna(row[attribute]):
             capacity = float(row[attribute])
             break

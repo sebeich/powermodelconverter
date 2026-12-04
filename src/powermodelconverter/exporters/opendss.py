@@ -10,11 +10,18 @@ from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.core.model import CanonicalCase
 from powermodelconverter.core.registry import register_target_routes
 from powermodelconverter.exporters.dss_common import (
+    bus_switch_lines,
+    line_dss_parameters,
     shunt_dss_lines,
     transformer_dss_percentages,
+    transformer_kva,
     transformer_winding_taps,
 )
+from powermodelconverter.exporters.support import active_elements, unsupported_elements
 from powermodelconverter.validation.tolerances import BALANCED_TOLERANCES
+
+# element tables the OpenDSS writer represents (gen: the slack generator only)
+OPENDSS_TABLES = ("line", "trafo", "load", "asymmetric_load", "shunt", "ext_grid", "gen")
 
 
 
@@ -41,7 +48,7 @@ class OpenDSSExportAdapter:
             shutil.copy2(case.source_path, path)
             return path
 
-        net = self._pandapower.to_net(case)
+        net = active_elements(self._pandapower.to_net(case))
         solved_net = self._pandapower.run_power_flow(case) if not case.is_unbalanced else None
         self._validate_supported_net(net)
         path.write_text(self._render_dss(case.case_id, net, solved_net))
@@ -82,9 +89,9 @@ class OpenDSSExportAdapter:
                     f"New Transformer.{name} phases=3 windings=2 XHL={x_percent:.12g} "
                     f"%noloadloss={noloadloss:.12g} %imag={imag:.12g} ppm_antifloat=0",
                     f"~ wdg=1 bus={hv_bus_name} conn={hv_conn} kv={float(row.vn_hv_kv):.12g} "
-                    f"kva={float(row.sn_mva) * 1000.0:.12g} %r={r_each:.12g} tap={tap_hv:.12g}",
+                    f"kva={transformer_kva(row):.12g} %r={r_each:.12g} tap={tap_hv:.12g}",
                     f"~ wdg=2 bus={lv_bus_name} conn={lv_conn} kv={float(row.vn_lv_kv):.12g} "
-                    f"kva={float(row.sn_mva) * 1000.0:.12g} %r={r_each:.12g} tap={tap_lv:.12g}",
+                    f"kva={transformer_kva(row):.12g} %r={r_each:.12g} tap={tap_lv:.12g}",
                     "",
                 ]
             )
@@ -93,22 +100,20 @@ class OpenDSSExportAdapter:
             name = self._sanitize_name(self._row_name(row, "Line", idx))
             from_bus = self._bus_name(net.bus.loc[int(row.from_bus)].get("name"), int(row.from_bus))
             to_bus = self._bus_name(net.bus.loc[int(row.to_bus)].get("name"), int(row.to_bus))
-            r1 = float(row.r_ohm_per_km)
-            x1 = float(row.x_ohm_per_km)
-            c1 = float(row.c_nf_per_km)
-            r0 = self._line_param(row, "r0_ohm_per_km", r1)
-            x0 = self._line_param(row, "x0_ohm_per_km", x1)
-            c0 = self._line_param(row, "c0_nf_per_km", c1)
+            v = line_dss_parameters(row)
             lines.extend(
                 [
                     f"New Line.{name} phases=3 bus1={from_bus}.1.2.3 bus2={to_bus}.1.2.3",
-                    f"~ r1={r1:.12g} x1={x1:.12g} "
-                    f"r0={r0:.12g} x0={x0:.12g} "
-                    f"c1={c1:.12g} c0={c0:.12g} "
-                    f"length={float(row.length_km):.12g} units=km",
+                    f"~ r1={v['r1']:.12g} x1={v['x1']:.12g} "
+                    f"r0={v['r0']:.12g} x0={v['x0']:.12g} "
+                    f"c1={v['c1']:.12g} c0={v['c0']:.12g} "
+                    f"length={v['length_km']:.12g} units=km normamps={v['normamps']:.12g}",
                     "",
                 ]
             )
+        switch_lines = bus_switch_lines(net, self._bus_name, self._sanitize_name)
+        if switch_lines:
+            lines.extend(switch_lines + [""])
 
         for idx, row in net.load.iterrows():
             bus = net.bus.loc[int(row.bus)]
@@ -164,6 +169,10 @@ class OpenDSSExportAdapter:
             switch_table = net.switch
             if "closed" in switch_table.columns and len(switch_table[switch_table["closed"] == False]):
                 raise ValueError("OpenDSS export currently does not support open switches.")
+        # closed bus-bus switches are written as switch Lines
+        problems = [p for p in unsupported_elements(net, OPENDSS_TABLES) if p != "closed bus-bus switches"]
+        if problems:
+            raise ValueError(f"OpenDSS export does not support {', '.join(problems)}; refusing instead of dropping them.")
 
     def _slack_source(self, net: object, solved_net: object | None) -> tuple[int, float, float]:
         if len(net.ext_grid):

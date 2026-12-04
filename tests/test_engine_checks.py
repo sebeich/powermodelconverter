@@ -162,7 +162,11 @@ def test_powermodelsdistribution_export_route(service):
 
 
 @needs_julia
-def test_powermodelsdistribution_export_carries_shunts(service, tmp_path):
+@pytest.mark.parametrize("bus, q_mvar", [(2, -0.01), (2, 0.01), (0, 0.01)],
+                         ids=["capacitor", "reactor", "reactor_at_slack_bus"])
+def test_powermodelsdistribution_export_carries_shunts(service, tmp_path, bus, q_mvar):
+    """Inductive shunts too (PMD reads a kvar-rated shunt Reactor as capacitive), and a
+    shunt at the external-grid bus (pandapower runpp_3ph lost the zero-sequence source there)."""
     import pandapower as pp
 
     from powermodelconverter.checks import routes as checks_routes
@@ -170,7 +174,7 @@ def test_powermodelsdistribution_export_carries_shunts(service, tmp_path):
     from powermodelconverter.runtime import resolve_julia_binary, resolve_julia_depot
 
     net = unbalanced_branch_loads()
-    pp.create_shunt(net, 2, q_mvar=-0.01, name="CAP")
+    pp.create_shunt(net, bus, q_mvar=q_mvar, name="SH")
     case = CanonicalCase.from_pandapower(case_id="ubs", source_format="pandapower", net=net)
     path = PowerModelsDistributionAdapter().export_input(case, tmp_path / "ubs.dss", from_hub=True)
     reference = PandapowerAdapter().run_power_flow_3ph(case)
@@ -185,6 +189,7 @@ def test_powermodelsdistribution_export_carries_shunts(service, tmp_path):
         reference_state=checks_routes.hub_state(reference, frame="phase"))
     checks = result.checks["checks"]
     assert checks["dY_shunt"]["value"] < 1e-6, checks["dY_shunt"]
+    assert result.slack_delta_mva < 1e-3 and result.max_voltage_delta_pu < 5e-3
 
 
 def test_powermodelsdistribution_export_refuses_lossy_shunts(tmp_path):

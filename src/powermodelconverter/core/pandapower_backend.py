@@ -12,6 +12,7 @@ from pandapower.auxiliary import LoadflowNotConverged
 from pandapower.converter.pandamodels.to_pm import convert_pp_to_pm
 
 from powermodelconverter.core.model import CanonicalCase
+from powermodelconverter.core.pandapower_compat import additive_bus_shunts
 
 
 class PandapowerAdapter:
@@ -76,10 +77,11 @@ class PandapowerAdapter:
     def run_power_flow_3ph(self, case: CanonicalCase, **kwargs: Any) -> Any:
         net = self.to_net(case)
         self._prepare_3ph_net(net)
-        if self._has_voltage_dependent_asymmetric_loads(net):
-            self._runpp_3ph_with_voltage_dependent_asymmetric_loads(net, **kwargs)
-        else:
-            pp.runpp_3ph(net, numba=False, **kwargs)
+        with additive_bus_shunts():
+            if self._has_voltage_dependent_asymmetric_loads(net):
+                self._runpp_3ph_with_voltage_dependent_asymmetric_loads(net, **kwargs)
+            else:
+                pp.runpp_3ph(net, numba=False, **kwargs)
         return net
 
     def export_json(self, case: CanonicalCase, destination: str | Path) -> Path:

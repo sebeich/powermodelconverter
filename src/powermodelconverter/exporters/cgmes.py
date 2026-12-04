@@ -11,6 +11,7 @@ from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.core.model import CanonicalCase
 from powermodelconverter.core.registry import register_target_routes
 from powermodelconverter.validation.tolerances import BALANCED_TOLERANCES
+from powermodelconverter.exporters.support import refuse_unsupported
 
 
 RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -22,6 +23,10 @@ ET.register_namespace("rdf", RDF_NS)
 ET.register_namespace("cim", CIM_NS)
 ET.register_namespace("md", MD_NS)
 ET.register_namespace("entsoe", ENTSOE_NS)
+
+
+# element tables the CGMES writer represents (out-of-service rows are written as such)
+CGMES_TABLES = ("line", "trafo", "load", "ext_grid", "gen")
 
 
 class CGMESExportAdapter:
@@ -78,6 +83,7 @@ class CGMESExportAdapter:
             table = getattr(net, table_name, None)
             if table is not None and len(table):
                 raise ValueError(f"CGMES export does not yet support {description}.")
+        refuse_unsupported(net, CGMES_TABLES, "CGMES")
 
     def _build_assets(self, case_id: str, net: object, solved_net: object) -> dict[str, object]:
         base_voltage_ids: OrderedDict[float, str] = OrderedDict()

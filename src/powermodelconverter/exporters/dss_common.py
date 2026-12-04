@@ -28,7 +28,7 @@ def transformer_dss_percentages(row: object) -> tuple[float, float, float]:
 
 
 def shunt_dss_lines(net: Any, bus_name: Callable[[Any, int], str], sanitize: Callable[[str], str], *,
-                    allow_active: bool = True) -> list[str]:
+                    allow_active: bool = True, inductive_as_capacitor: bool = False) -> list[str]:
     """OpenDSS elements for the in-service pandapower shunts (balanced, wye-grounded).
 
     A pandapower shunt consumes p_mw + j q_mvar at its rated voltage (vn_kv, else
@@ -38,6 +38,11 @@ def shunt_dss_lines(net: Any, bus_name: Callable[[Any, int], str], sanitize: Cal
 
     allow_active=False refuses shunts with an active part (PowerModelsDistribution
     misreads a resistive Reactor) instead of writing them wrongly.
+
+    inductive_as_capacitor=True writes an inductive shunt as a Capacitor with
+    negative kvar. OpenDSS builds the same admittance for it as for the Reactor;
+    PowerModelsDistribution gives a kvar-rated shunt Reactor the admittance of a
+    Capacitor (capacitive), but reads the negative Capacitor as inductive.
     """
     lines: list[str] = []
     frame = getattr(net, "shunt", None)
@@ -56,6 +61,8 @@ def shunt_dss_lines(net: Any, bus_name: Callable[[Any, int], str], sanitize: Cal
         target = bus_name(net.bus.loc[bus].get("name"), bus)
         if q_mvar < 0:
             lines.append(f"New Capacitor.{base}_q phases=3 bus1={target} kv={kv:.12g} kvar={-q_mvar * 1000.0:.12g}")
+        elif q_mvar > 0 and inductive_as_capacitor:
+            lines.append(f"New Capacitor.{base}_q phases=3 bus1={target} kv={kv:.12g} kvar={-q_mvar * 1000.0:.12g}")
         elif q_mvar > 0:
             lines.append(f"New Reactor.{base}_q phases=3 bus1={target} kv={kv:.12g} kvar={q_mvar * 1000.0:.12g}")
         if p_mw != 0.0:
@@ -66,6 +73,56 @@ def shunt_dss_lines(net: Any, bus_name: Callable[[Any, int], str], sanitize: Cal
     return lines
 
 
+
+
+def _number(row: Any, name: str, default: float) -> float:
+    value = row.get(name, default) if hasattr(row, "get") else getattr(row, name, default)
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return default
+    return default if math.isnan(value) else value
+
+
+def line_dss_parameters(row: Any) -> dict[str, float]:
+    """Per-km r1, x1, r0, x0, c1, c0, the length and the rating (normamps, A) of a pandapower
+    line for a DSS Line.
+
+    ``parallel`` identical circuits are folded into one Line (series impedance / n,
+    capacitance x n), which is exact for the power flow; the zero-sequence values
+    default to the positive-sequence ones when unset. A DSS Line has no shunt
+    conductance, so a line with ``g_us_per_km`` != 0 is refused.
+    """
+    n = max(_number(row, "parallel", 1.0), 1.0)
+    if _number(row, "g_us_per_km", 0.0) != 0.0:
+        raise ValueError(f"line {row.get('name', '')}: shunt conductance (g_us_per_km) cannot be written as a DSS Line")
+    r1, x1, c1 = (_number(row, k, 0.0) for k in ("r_ohm_per_km", "x_ohm_per_km", "c_nf_per_km"))
+    r0, x0, c0 = (_number(row, k + "0" + u, d) for k, u, d in (("r", "_ohm_per_km", r1), ("x", "_ohm_per_km", x1),
+                                                                ("c", "_nf_per_km", c1)))
+    return {"r1": r1 / n, "x1": x1 / n, "r0": r0 / n, "x0": x0 / n, "c1": c1 * n, "c0": c0 * n,
+            "length_km": _number(row, "length_km", 1.0), "normamps": _number(row, "max_i_ka", 0.0) * 1000.0 * n}
+
+
+def transformer_kva(row: Any) -> float:
+    """Winding rating in kVA; ``parallel`` identical units are one unit of n times the rating
+    (same per-unit impedance and no-load current)."""
+    return _number(row, "sn_mva", 0.0) * 1000.0 * max(_number(row, "parallel", 1.0), 1.0)
+
+
+def bus_switch_lines(net: Any, bus_name: Callable[[Any, int], str], sanitize: Callable[[str], str]) -> list[str]:
+    """Closed bus-bus switches as DSS switch Lines (``switch=yes``)."""
+    frame = getattr(net, "switch", None)
+    if frame is None or frame.empty:
+        return []
+    lines = []
+    for idx, row in frame.iterrows():
+        if str(row.et) != "b" or not bool(row.get("closed", True)):
+            continue
+        a, b = int(row.bus), int(row.element)
+        name = sanitize(f"sw_{row.get('name') or idx}")
+        lines.append(f"New Line.{name} phases=3 bus1={bus_name(net.bus.loc[a].get('name'), a)}.1.2.3 "
+                     f"bus2={bus_name(net.bus.loc[b].get('name'), b)}.1.2.3 switch=yes")
+    return lines
 
 
 def transformer_winding_taps(row: Any) -> tuple[float, float]:
@@ -98,4 +155,5 @@ def transformer_winding_taps(row: Any) -> tuple[float, float]:
     return (factor, 1.0) if side == "hv" else (1.0, factor)
 
 
-__all__ = ["shunt_dss_lines", "transformer_dss_percentages", "transformer_winding_taps"]
+__all__ = ["bus_switch_lines", "line_dss_parameters", "shunt_dss_lines", "transformer_dss_percentages",
+           "transformer_kva", "transformer_winding_taps"]
