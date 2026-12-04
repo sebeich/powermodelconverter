@@ -11,17 +11,17 @@ OPENDSS_UNBALANCED_TOLERANCES = {"slack_mva": 1e-3, "voltage_pu": 1.6e-3}
 # tau_Yshunt [-]  bound on dY_shunt_rel, the largest relative error of the
 #                 effective shunt to ground per node (row sums of Y)
 #
-# None means "not calibrated yet": the metric is computed and reported, but the
-# check reports status n/a and does not gate. The values come from the
+# None would mean "not calibrated": the metric is reported, the check is n/a
+# and does not gate. The values come from the
 # calibration on the validation inventory (experiments/fault_injection/calibrate.py:
 # largest observed value x 10, rounded up to the 1-2-5 series, never below the
 # solver convergence tolerance).
 NEW_CHECK_TOLERANCES = {
-    "balanced": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
-    "unbalanced_pp": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
-    "unbalanced_pmd": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
-    "opendss_balanced": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
-    "opendss_unbalanced": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
+    "balanced": {"tau_Sbr": 1e-05, "tau_Yrel": 1e-10, "tau_Yshunt": 1e-09},
+    "unbalanced_pp": {"tau_Sbr": 1e-08, "tau_Yrel": 1e-10, "tau_Yshunt": 1e-10},
+    "unbalanced_pmd": {"tau_Sbr": 5e-02, "tau_Yrel": 5e-10, "tau_Yshunt": 2e-08},
+    "opendss_balanced": {"tau_Sbr": 5e-04, "tau_Yrel": 1e-10, "tau_Yshunt": 2e-09},
+    "opendss_unbalanced": {"tau_Sbr": 5e-02, "tau_Yrel": 1e-10, "tau_Yshunt": 5e-09},
 }
 
 ROUTE_CLASS_TOLERANCES = {

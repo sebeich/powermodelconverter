@@ -37,7 +37,7 @@ def _record(case_id, source="pandapower", export="matpower", route_class="balanc
               "status": status, "slack_delta_mva": ds, "max_voltage_delta_pu": dv, "compared_points": 4,
               "checks": {"route_class": route_class, "checks": checks, "gate": {"passed": True, "failed_checks": [],
                                                                                "not_applicable_checks": ["dS_br", "dY"]},
-                         "reference_side": "pandapower", "candidate_side": "matpower"}}
+                         "reference_side": "pandapower", "candidate_side": export}}
     if multi is not None:
         record["multi_op"] = multi
     return record
@@ -335,3 +335,23 @@ def test_runner_sweep_uses_calibration_and_campaign_outputs(tmp_path, monkeypatc
     assert run.main(["--experiment", "sweep"], results_dir=tmp_path) == 0
     assert calls[0][:4] == ["--inventory", str(tmp_path / "calibration" / "inventory_residuals.csv"),
                             "--mutants", str(tmp_path / "campaign" / "mutants.csv")]
+
+
+def test_floors_use_the_tools_a_route_compares():
+    export_route = {"source_tool": "opendss", "export_tool": "pypsa", "reference_side": "pandapower",
+                    "candidate_side": "pypsa"}
+    assert calibrate.solving_tools(export_route) == ("pandapower", "pypsa")
+    assert calibrate.record_floor(export_route, "dS_br") == calibrate.SOLVER_FLOORS["pypsa"]["power"]
+    opendss_pmd = {"source_tool": "opendss", "export_tool": "powermodelsdistribution", "reference_side": "opendss",
+                   "candidate_side": "powermodelsdistribution"}
+    assert calibrate.record_floor(opendss_pmd, "dS_br") == 1e-4
+    no_certificate = {"source_tool": "opendss", "export_tool": "pypsa", "reference_side": "reference",
+                      "candidate_side": "pandapower"}
+    assert calibrate.solving_tools(no_certificate) == ("opendss", "pypsa")
+
+
+def test_residual_rows_floor_follows_the_certificate_sides():
+    record = _record("a", source="opendss", export="pypsa")
+    record["checks"]["reference_side"], record["checks"]["candidate_side"] = "pandapower", "pypsa"
+    row = calibrate.residual_rows(_report(record), [])[0]
+    assert row["dS_br_floor"] == calibrate.SOLVER_FLOORS["pypsa"]["power"]

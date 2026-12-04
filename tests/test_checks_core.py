@@ -154,10 +154,16 @@ def test_unmatched_branch_fails_the_check():
     assert outcome.status == FAIL and outcome.details["n_unmatched_reference"] == 1
 
 
-def test_uncalibrated_tolerance_is_reported_as_not_applicable_and_does_not_gate():
+def test_uncalibrated_tolerance_is_reported_as_not_applicable_and_does_not_gate(monkeypatch):
+    from powermodelconverter.validation import tolerances
+
     net = ring_4bus()
     pp.runpp(net)
     state = ToolState("pp", branch_flows=branch_flows_balanced(net), admittance=admittance_balanced(net))
+    calibrated = [branch_flow_check(state, state, "balanced"), admittance_check(state, state, "balanced")]
+    assert [o.status for o in calibrated] == [PASS, PASS]
+    monkeypatch.setitem(tolerances.NEW_CHECK_TOLERANCES, "balanced",
+                        {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None})
     outcomes = [branch_flow_check(state, state, "balanced"), admittance_check(state, state, "balanced")]
     assert [o.status for o in outcomes] == [NA, NA]
     assert all("not calibrated" in o.na_reason for o in outcomes)

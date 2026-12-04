@@ -76,7 +76,7 @@ RETROSPECTIVE_METRICS = ("dS", "dV")
 #   the exchange formats: the text writers print 12 significant digits
 #   (relative rounding <= 5e-13 per parameter); Y_FLOOR = 1e-10 leaves a factor
 #   200 so that cases outside the inventory cannot fail on print rounding.
-# A route's floor is the largest floor of the tools on its two sides.
+# A route's floor is the largest floor of the two tools it compares (solving_tools).
 SOLVER_FLOORS: dict[str, dict[str, float]] = {
     "pandapower": {"power": 1e-8, "voltage": 1e-8},
     "pypsa": {"power": 1e-6, "voltage": 1e-8},
@@ -97,14 +97,27 @@ def tool_floor(tool: str, kind: str) -> float:
     return SOLVER_FLOORS.get(key, SOLVER_FLOORS["pandapower"])[kind]
 
 
+def solving_tools(record: dict[str, Any]) -> tuple[str, ...]:
+    """The tools whose solutions a route compares (the certificate's two sides).
+
+    An export route compares the hub (pandapower) with the target tool; the
+    source format's own solver does not run. Falls back to source and export
+    tool for records without a certificate.
+    """
+    sides = tuple(t for t in (record.get("reference_side"), record.get("candidate_side"))
+                  if t and t not in ("reference", "candidate"))
+    if len(sides) == 2:
+        return sides
+    return (record["source_tool"], record["export_tool"])
+
+
 def record_floor(record: dict[str, Any], metric: str) -> float:
     if metric.startswith("dY"):
         return Y_FLOOR
     if metric in ("dS_br_rel",):
         return 0.0
     kind = "voltage" if metric == "dV" else "power"
-    return max(tool_floor(record["source_tool"], kind), tool_floor(record["export_tool"], kind),
-               tool_floor("pandapower", kind))
+    return max([tool_floor(tool, kind) for tool in solving_tools(record)] + [tool_floor("pandapower", kind)])
 
 
 # ---------------------------------------------------------------------------
@@ -191,12 +204,14 @@ def residual_rows(report: dict[str, Any], exclusions: list[Exclusion]) -> list[d
                                                                "model_type", "status")}
         row["route_class"] = route_class
         row["check_class"] = certificate.get("check_class") or route_class
+        row["reference_side"] = certificate.get("reference_side")
+        row["candidate_side"] = certificate.get("candidate_side")
         row["passing"] = record.get("status") == "validated"
         for metric, (check, key, _unit) in METRICS.items():
             outcome = checks.get(check) or {}
             value = outcome.get("value") if key is None else (outcome.get("details") or {}).get(key)
             row[metric] = _number(value)
-            row[f"{metric}_floor"] = record_floor(record, metric)
+            row[f"{metric}_floor"] = record_floor(row, metric)
             if outcome.get("status") == "n/a" and outcome.get("na_reason") and "not calibrated" not in outcome["na_reason"]:
                 row[f"{metric}_na_reason"] = outcome["na_reason"]
         for metric in ("dS_br", "dY_rel"):

@@ -382,3 +382,14 @@ def test_sequence_shunt_metric_ignores_zero_sequence_shunts():
     assert zero_only.dY_shunt_rel < 1e-9 and zero_only.dY_zero_rel > 0
     positive = compare_admittance(reference, with_shunt(0.01j, 0.024j), sequence=True)
     assert positive.dY_shunt_rel == pytest.approx(0.2, rel=1e-6) and positive.shunt_argmax in ("p.1", "p.2")
+
+
+def test_new_check_tolerances_are_the_calibrated_values():
+    """Set once from the calibration (tag tolerances-frozen); changing them invalidates later results."""
+    from powermodelconverter.validation.tolerances import NEW_CHECK_TOLERANCES as t
+
+    assert t["balanced"] == {"tau_Sbr": 1e-5, "tau_Yrel": 1e-10, "tau_Yshunt": 1e-9}
+    assert t["unbalanced_pp"] == {"tau_Sbr": 1e-8, "tau_Yrel": 1e-10, "tau_Yshunt": 1e-10}
+    assert t["unbalanced_pmd"] == {"tau_Sbr": 5e-2, "tau_Yrel": 5e-10, "tau_Yshunt": 2e-8}
+    assert t["opendss_balanced"] == {"tau_Sbr": 5e-4, "tau_Yrel": 1e-10, "tau_Yshunt": 2e-9}
+    assert t["opendss_unbalanced"] == {"tau_Sbr": 5e-2, "tau_Yrel": 1e-10, "tau_Yshunt": 5e-9}
