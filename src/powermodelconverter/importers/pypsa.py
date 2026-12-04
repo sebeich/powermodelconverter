@@ -20,6 +20,8 @@ class PypsaResultSnapshot:
     slack_p_mw: float
     slack_q_mvar: float
     voltages: dict[str, complex]
+    # Branch-flow and Y-bus checks: state after pf(), Y on a 1 MVA base.
+    check_state: Any = None
 
 
 class PypsaAdapter:
@@ -440,7 +442,11 @@ class PypsaAdapter:
             slack_p += float(network.generators_t.p.loc[snapshot, generator_name])
             slack_q += float(network.generators_t.q.loc[snapshot, generator_name])
 
-        return PypsaResultSnapshot(slack_p_mw=slack_p, slack_q_mvar=slack_q, voltages=voltages)
+        from powermodelconverter.checks.extract_pypsa import pypsa_state
+        from powermodelconverter.checks.routes import capture, with_base
+
+        check_state = with_base(capture("pypsa", lambda: pypsa_state(network, hub_base_mva=1.0, snapshot=snapshot)), 1.0)
+        return PypsaResultSnapshot(slack_p_mw=slack_p, slack_q_mvar=slack_q, voltages=voltages, check_state=check_state)
 
     def _assert_supported_pypsa_network(self, network: pypsa.Network) -> None:
         unsupported = []

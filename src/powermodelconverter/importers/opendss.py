@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 import os
 from pathlib import Path
@@ -40,6 +40,9 @@ class OpenDSSResultSnapshot:
     slack_q_mvar: float
     voltages: dict[str, complex]
     node_voltages: dict[str, complex]
+    # Branch-flow and Y-bus checks: state of the solved circuit, per frame
+    # ("phase", "balanced"), on a 1 MVA base (rescaled to the hub base later).
+    check_states: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -99,7 +102,17 @@ class OpenDSSImportAdapter(ImportAdapter):
                 slack_q_mvar=-float(total_power[1]) / 1000.0,
                 voltages=self._extract_bus_voltages(),
                 node_voltages=self._extract_node_voltages(),
+                check_states=self._extract_check_states(),
             )
+
+    def _extract_check_states(self) -> dict[str, Any]:
+        from powermodelconverter.checks.extract_opendss import opendss_state
+        from powermodelconverter.checks.routes import capture, with_base
+
+        return {
+            frame: with_base(capture("opendss", lambda frame=frame: opendss_state(dss, frame=frame, hub_base_mva=1.0)), 1.0)
+            for frame in ("phase", "balanced")
+        }
 
     def _compile(self, path: Path) -> None:
         dss.Basic.ClearAll()

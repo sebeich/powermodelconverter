@@ -1,0 +1,14 @@
+[
+  {"finding": "opendss-import-xhl", "source_tool": "opendss", "export_tool": "pandapower", "case_id": "minimal_radial|minimal_chain",
+   "reason": "OpenDSS importer maps XHL (reactance) to vk_percent (impedance magnitude)"},
+  {"finding": "opendss-export-xhl", "source_tool": "pandapower", "export_tool": "opendss", "case_id": "minimal_radial",
+   "reason": "OpenDSS exporter writes XHL = vk_percent"},
+  {"finding": "opendss-export-frequency", "export_tool": "opendss", "model_type": "balanced",
+   "reason": "OpenDSS exporter sets no base frequency (60 Hz solve of a 50 Hz net)"},
+  {"finding": "opendss-export-frequency", "export_tool": "opendss", "model_type": "balanced_subset",
+   "reason": "OpenDSS exporter sets no base frequency (60 Hz solve of a 50 Hz net)"},
+  {"finding": "zero-sequence-magnetising", "source_tool": "pandapower", "export_tool": "opendss", "model_type": "unbalanced_3ph", "case_id": "^core_unb_",
+   "reason": "zero-sequence magnetising branch of the hub YNyn transformer not exported"},
+  {"finding": "zero-sequence-magnetising", "source_tool": "pandapower", "export_tool": "powermodelsdistribution", "model_type": "unbalanced_3ph", "case_id": "^core_unb_",
+   "reason": "zero-sequence magnetising branch of the hub YNyn transformer not exported"}
+]

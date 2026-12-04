@@ -1,0 +1,160 @@
+"""Every validator attaches a check certificate; snapshots carry the tool state.
+
+These are integration tests of the wiring in validation.engine, validation.matpower_native
+and the OpenDSS/PyPSA importers. Numerical agreement per tool is covered in
+test_checks_tools.py; here the certificates' structure, route class and sides are checked.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from powermodelconverter.checks import routes
+from powermodelconverter.core.model import CanonicalCase
+from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+from powermodelconverter.validation.engine import ValidationService
+from test_checks_core import ring_4bus, unbalanced_branch_loads
+from test_checks_tools import needs_julia, needs_octave
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+OPENDSS_CASES = REPO_ROOT / "validation_cases/native/opendss"
+
+
+@pytest.fixture(scope="module")
+def service():
+    return ValidationService(attach_diagnostics=False)
+
+
+def _ring_case():
+    return CanonicalCase.from_pandapower(case_id="ring", source_format="pandapower", net=ring_4bus())
+
+
+def _assert_certificate(result, route_class, reference_side, candidate_side):
+    checks = result.checks
+    assert checks["route_class"] == route_class
+    assert set(checks["checks"]) == {"dS", "dV", "dS_br", "dY"}
+    assert checks["reference_side"] == reference_side and checks["candidate_side"] == candidate_side
+    assert result.passed in (True, False)  # the existing verdict is still computed
+    return checks["checks"]
+
+
+def test_validate_against_pandapower_with_and_without_reference_state(service):
+    case = _ring_case()
+    net = PandapowerAdapter().run_power_flow(case)
+    voltages = {str(name): complex(1, 0) for name in net.bus.name}
+    hub = routes.hub_state(net)
+    result = service.validate_against_pandapower(case, reference_slack_p_mw=0.0, reference_slack_q_mvar=0.0,
+                                                 reference_voltages=voltages, reference_state=hub)
+    checks = _assert_certificate(result, "balanced", "pandapower", "pandapower")
+    assert checks["dS_br"]["value"] == 0.0 and checks["dY"]["value"] == 0.0
+    plain = service.validate_against_pandapower(case, reference_slack_p_mw=0.0, reference_slack_q_mvar=0.0,
+                                                reference_voltages=voltages, reference_state_note="no extractor X")
+    checks = _assert_certificate(plain, "balanced", "reference", "pandapower")
+    assert checks["dY"]["na_reason"] == "no extractor X"
+    renamed = routes.rename_buses(hub, {f"b{i}": f"x{i}" for i in range(4)})
+    back = service.validate_against_pandapower(case, reference_slack_p_mw=0.0, reference_slack_q_mvar=0.0,
+                                               reference_voltages=voltages, reference_state=renamed,
+                                               reference_bus_names={f"x{i}": f"b{i}" for i in range(4)},
+                                               checks_route_class="opendss_balanced")
+    assert back.checks["route_class"] == "opendss_balanced"
+    assert back.checks["checks"]["dS_br"]["value"] == 0.0
+
+
+def test_pandapower_unbalanced_roundtrip_certificate(service):
+    case = CanonicalCase.from_pandapower(case_id="ub", source_format="pandapower", net=unbalanced_branch_loads())
+    result = service.validate_pandapower_unbalanced_roundtrip(case)
+    checks = _assert_certificate(result, "unbalanced_pp", "pandapower", "pandapower")
+    assert checks["dS_br"]["value"] == 0.0 and checks["dY"]["value"] == 0.0
+
+
+def test_opendss_snapshot_states_and_export_route(service, tmp_path):
+    from powermodelconverter.exporters.opendss import OpenDSSExportAdapter
+    from powermodelconverter.importers.opendss import OpenDSSImportAdapter
+
+    importer = OpenDSSImportAdapter()
+    snapshot = importer.solve_source_case(OPENDSS_CASES / "minimal_unbalanced_branch.dss")
+    assert set(snapshot.check_states) == {"phase", "balanced"}
+    assert snapshot.check_states["phase"].base_mva == 1.0 and snapshot.check_states["phase"].admittance is not None
+
+    case = _ring_case()
+    path = OpenDSSExportAdapter().export_case(case, tmp_path / "ring.dss")
+    reference = importer.solve_source_case(path)
+    result = service.validate_pandapower_case_against_opendss(case, reference)
+    checks = _assert_certificate(result, "opendss_balanced", "pandapower", "opendss")
+    assert checks["dS_br"]["value"] is not None and checks["dY"]["value"] is not None
+
+
+def test_opendss_import_routes(service):
+    from powermodelconverter.importers.opendss import OpenDSSImportAdapter
+
+    importer = OpenDSSImportAdapter()
+    balanced = OPENDSS_CASES / "minimal_radial.dss"
+    result = service.validate_opendss_roundtrip(importer.import_case(balanced), importer.solve_source_case(balanced))
+    _assert_certificate(result, "balanced", "opendss", "pandapower")
+    unbalanced = OPENDSS_CASES / "minimal_unbalanced_branch.dss"
+    result = service.validate_opendss_unbalanced_roundtrip(importer.import_case(unbalanced),
+                                                           importer.solve_source_case(unbalanced))
+    checks = _assert_certificate(result, "opendss_unbalanced", "opendss", "pandapower")
+    assert checks["dY"]["value"] < 1e-9
+
+
+def test_pypsa_snapshot_and_export_route(service, tmp_path):
+    from powermodelconverter.importers.pypsa import PypsaAdapter
+
+    pypsa = PypsaAdapter()
+    case = _ring_case()
+    path = pypsa.export_netcdf(case, tmp_path / "ring.nc")
+    snapshot = pypsa.solve_network_file(path)
+    assert snapshot.check_state.base_mva == 1.0 and snapshot.check_state.admittance is not None
+    result = service.validate_pypsa_export(case, pypsa_path=path)
+    checks = _assert_certificate(result, "balanced", "pandapower", "pypsa")
+    assert checks["dY"]["value"] < 1e-9
+
+
+@needs_octave
+def test_matpower_routes_choose_the_reference_side(tmp_path):
+    from powermodelconverter.exporters.matpower import MatpowerExportAdapter
+    from powermodelconverter.validation.matpower_native import validate_against_matpower
+
+    case = _ring_case()
+    path = MatpowerExportAdapter().export_case(case, tmp_path / "ring.m")
+    net = PandapowerAdapter().run_power_flow(case)
+    export = validate_against_matpower(case, path, net, hub_is_reference=True)
+    checks = _assert_certificate(export, "balanced", "pandapower", "matpower")
+    assert checks["dY"]["value"] < 1e-9 and checks["dY"]["details"]["reference_transformer_model"] == "pi"
+    imported = validate_against_matpower(case, path, net)
+    _assert_certificate(imported, "balanced", "matpower", "pandapower")
+
+
+@needs_julia
+def test_powermodels_export_route(service, tmp_path):
+    from powermodelconverter.runtime import resolve_julia_binary, resolve_julia_depot
+
+    case = _ring_case()
+    path = PandapowerAdapter().export_powermodels_json(case, tmp_path / "ring.json")
+    result = service.validate_powermodels_export(
+        case, powermodels_json=path, julia_binary=resolve_julia_binary(),
+        julia_script=REPO_ROOT / "src/powermodelconverter/julia/run_powermodels_pf.jl",
+        julia_depot=resolve_julia_depot())
+    checks = _assert_certificate(result, "balanced", "pandapower", "powermodels")
+    assert checks["dY"]["value"] < 1e-9
+
+
+@needs_julia
+def test_powermodelsdistribution_export_route(service):
+    from powermodelconverter.importers.opendss import OpenDSSImportAdapter
+    from powermodelconverter.runtime import resolve_julia_binary, resolve_julia_depot
+
+    source = OPENDSS_CASES / "minimal_unbalanced_branch.dss"
+    importer = OpenDSSImportAdapter()
+    reference = importer.solve_source_case(source)
+    result = service.validate_powermodelsdistribution_export(
+        importer.import_case(source), pmd_input_path=source, julia_binary=resolve_julia_binary(),
+        julia_script=REPO_ROOT / "src/powermodelconverter/julia_pmd/run_powermodels_distribution_pf.jl",
+        julia_depot=resolve_julia_depot(), julia_project=REPO_ROOT / "src/powermodelconverter/julia_pmd",
+        reference_slack_p_mw=reference.slack_p_mw, reference_slack_q_mvar=reference.slack_q_mvar,
+        reference_node_voltages=reference.node_voltages, reference_state=reference.check_states["phase"])
+    checks = _assert_certificate(result, "unbalanced_pmd", "opendss", "powermodelsdistribution")
+    assert checks["dY"]["value"] < 1e-9 and checks["dS_br"]["value"] < 1e-6

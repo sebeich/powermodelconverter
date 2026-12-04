@@ -7,6 +7,10 @@ from functools import wraps
 from pathlib import Path
 from typing import Any
 
+from powermodelconverter.checks import routes as checks_routes
+from powermodelconverter.checks.extract_payloads import powermodels_state
+from powermodelconverter.checks.extract_pmd import pmd_state
+from powermodelconverter.checks.state import ToolState
 from powermodelconverter.importers.opendss import OpenDSSResultSnapshot
 from powermodelconverter.core.model import CanonicalCase
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
@@ -104,7 +108,17 @@ class ValidationService:
         reference_voltages: dict[str, complex],
         slack_tolerance_mva: float = BALANCED_TOLERANCES["slack_mva"],
         voltage_tolerance_pu: float = BALANCED_TOLERANCES["voltage_pu"],
+        reference_state: ToolState | None = None,
+        reference_state_note: str = "no reference-side extractor for this route's source",
+        checks_route_class: str = "balanced",
+        hub_trafo_model: str = "t",
+        reference_bus_names: dict[str, str] | None = None,
     ) -> ValidationResult:
+        """Import route (or re-import): ``reference_state`` is the source tool's state.
+
+        reference_bus_names renames reference-side buses to hub names where the
+        two sides name buses differently (CGMES re-import: positional remap).
+        """
         net = run_pandapower_pf(case)
         slack_p, slack_q = self._extract_balanced_slack(net)
         slack_delta = math.hypot(slack_p - reference_slack_p_mw, slack_q - reference_slack_q_mvar)
@@ -122,13 +136,19 @@ class ValidationService:
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        result = ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
             max_voltage_delta_pu=max_voltage_delta,
             details={"compared_buses": compared},
         )
+        reference = reference_state or checks_routes.unavailable("reference", reference_state_note)
+        if reference_bus_names:
+            reference = checks_routes.rename_buses(reference, reference_bus_names)
+        return checks_routes.attach(result, route_class=checks_route_class, reference=reference,
+                           candidate=checks_routes.hub_state(net, trafo_model=hub_trafo_model),
+                           hub_base_mva=float(net.sn_mva))
 
     @_with_diagnostic
     def validate_opendss_roundtrip(
@@ -137,6 +157,8 @@ class ValidationService:
         reference: OpenDSSResultSnapshot,
         **kwargs: Any,
     ) -> ValidationResult:
+        kwargs.setdefault("reference_state", reference.check_states.get("balanced"))
+        kwargs.setdefault("reference_state_note", "OpenDSS snapshot carries no branch-flow/Y-bus state")
         return self.validate_against_pandapower(
             case,
             reference_slack_p_mw=reference.slack_p_mw,
@@ -171,13 +193,15 @@ class ValidationService:
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        result = ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
             max_voltage_delta_pu=max_voltage_delta,
             details={"compared_nodes": compared, "mode": "unbalanced_3ph", "backend": "pandapower"},
         )
+        return checks_routes.attach(result, route_class="opendss_unbalanced", reference=reference.check_states.get("phase"),
+                           candidate=checks_routes.hub_state(net, frame="phase"), hub_base_mva=float(net.sn_mva))
 
     @_with_diagnostic
     def validate_pandapower_case_against_opendss(
@@ -205,13 +229,15 @@ class ValidationService:
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        result = ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
             max_voltage_delta_pu=max_voltage_delta,
             details={"compared_buses": compared, "backend": "opendss"},
         )
+        return checks_routes.attach(result, route_class="opendss_balanced", reference=checks_routes.hub_state(net),
+                           candidate=reference.check_states.get("balanced"), hub_base_mva=float(net.sn_mva))
 
     @_with_diagnostic
     def validate_pandapower_unbalanced_against_opendss(
@@ -239,13 +265,15 @@ class ValidationService:
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        result = ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
             max_voltage_delta_pu=max_voltage_delta,
             details={"compared_nodes": compared, "mode": "unbalanced_3ph", "backend": "opendss"},
         )
+        return checks_routes.attach(result, route_class="opendss_unbalanced", reference=checks_routes.hub_state(net, frame="phase"),
+                           candidate=reference.check_states.get("phase"), hub_base_mva=float(net.sn_mva))
 
     @_with_diagnostic
     def validate_pandapower_split_against_opendss(
@@ -302,7 +330,7 @@ class ValidationService:
         mean_voltage_delta = delta_sum / compared if compared else 0.0
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        return checks_routes.not_wired(ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
@@ -314,7 +342,7 @@ class ValidationService:
                 "mean_voltage_delta_pu": mean_voltage_delta,
                 "worst_nodes": [{"node": node, "voltage_delta_pu": delta} for delta, node in worst_nodes[:10]],
             },
-        )
+        ), route_class="unbalanced_pp", reason="phase-split validator: single-phase split model, no phase-frame extractor")
 
     @_with_diagnostic
     def validate_pandapower_unbalanced_roundtrip(
@@ -346,13 +374,16 @@ class ValidationService:
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        result = ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
             max_voltage_delta_pu=max_voltage_delta,
             details={"compared_nodes": compared, "mode": "unbalanced_3ph", "backend": "pandapower"},
         )
+        return checks_routes.attach(result, route_class="unbalanced_pp", reference=checks_routes.hub_state(reference_net, frame="phase"),
+                           candidate=checks_routes.hub_state(candidate_net, frame="phase"),
+                           hub_base_mva=float(reference_net.sn_mva))
 
     @_with_diagnostic
     def validate_powermodels_export(
@@ -395,13 +426,20 @@ class ValidationService:
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        result = ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
             max_voltage_delta_pu=max_voltage_delta,
             details={"compared_buses": compared, "backend": "powermodels"},
         )
+        # PowerModels is converted with trafo_model "t" (convert_pp_to_pm) and
+        # works on fused (switch-merged) buses: build the hub side the same way.
+        names = checks_routes.powermodels_bus_names(net, pm_bus_lookup)
+        candidate = checks_routes.with_base(checks_routes.capture("powermodels", lambda: powermodels_state(payload, names)),
+                                   float(payload.get("base_mva", net.sn_mva)))
+        return checks_routes.attach(result, route_class="balanced", reference=checks_routes.hub_state(net, fuse_buses=True),
+                           candidate=candidate, hub_base_mva=float(net.sn_mva))
 
     @_with_diagnostic
     def validate_powermodelsdistribution_export(
@@ -418,7 +456,9 @@ class ValidationService:
         reference_node_voltages: dict[str, complex],
         slack_tolerance_mva: float = UNBALANCED_PMD_TOLERANCES["slack_mva"],
         voltage_tolerance_pu: float = UNBALANCED_PMD_TOLERANCES["voltage_pu"],
+        reference_state: ToolState | None = None,
     ) -> ValidationResult:
+        """``reference_state``: the source side (hub runpp_3ph state, or the OpenDSS source snapshot)."""
         payload = run_julia_pmd(
             pmd_input_path,
             julia_binary=julia_binary,
@@ -439,7 +479,7 @@ class ValidationService:
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        result = ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
@@ -451,6 +491,12 @@ class ValidationService:
                 "voltage_tolerance_pu": voltage_tolerance_pu,
             },
         )
+        hub_net = self._pandapower.to_net(case)
+        base = float(hub_net.sn_mva)
+        candidate = checks_routes.with_base(checks_routes.capture("powermodelsdistribution", lambda: pmd_state(
+            payload, hub_base_mva=base, kv_ln_base=checks_routes.hub_kv_ln(hub_net))), base)
+        return checks_routes.attach(result, route_class="unbalanced_pmd", reference=reference_state, candidate=candidate,
+                           hub_base_mva=base)
 
     @_with_diagnostic
     def validate_powersystems_export(
@@ -494,7 +540,7 @@ class ValidationService:
         solved = bool(payload.get("solved", False))
         slack_delta = float(payload.get("slack_delta_mva", 0.0))
         passed = solved and slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        return checks_routes.not_wired(ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
@@ -504,7 +550,7 @@ class ValidationService:
                 "backend": "powersimulations",
                 "validation_mode": payload.get("validation_mode", "unknown"),
             },
-        )
+        ), route_class="balanced", reason="no PowerSystems.jl extractor for branch flows and Y-bus")
 
     @_with_diagnostic
     def validate_pypsa_export(
@@ -542,13 +588,15 @@ class ValidationService:
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
-        return ValidationResult(
+        result = ValidationResult(
             case_id=case.case_id,
             passed=passed,
             slack_delta_mva=slack_delta,
             max_voltage_delta_pu=max_voltage_delta,
             details={"compared_buses": compared, "backend": "pypsa"},
         )
+        return checks_routes.attach(result, route_class="balanced", reference=checks_routes.hub_state(reference),
+                           candidate=pypsa_result.check_state, hub_base_mva=float(reference.sn_mva))
 
     def _roundtrip_through_json(self, case: CanonicalCase) -> CanonicalCase:
         """Write the case out as pandapower JSON and read it back."""

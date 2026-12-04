@@ -1,0 +1,101 @@
+"""Unit tests for the check columns and helpers added to scripts/generate_validation_report.py."""
+
+from __future__ import annotations
+
+import importlib
+import sys
+from pathlib import Path
+
+import pandapower as pp
+import pytest
+
+from powermodelconverter.core.model import CanonicalCase
+from powermodelconverter.validation.result import ValidationResult
+from test_checks_core import ring_4bus
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+
+
+@pytest.fixture(scope="module")
+def report():
+    if str(SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS))
+    return importlib.import_module("generate_validation_report")
+
+
+def _result(status="validated", checks=None, notes=""):
+    result = ValidationResult(case_id="c", passed=status == "validated", slack_delta_mva=1e-6,
+                              max_voltage_delta_pu=1e-7, details={"compared_buses": 3}, status=status, notes=notes)
+    if checks is not None:
+        result.checks = checks
+    return result
+
+
+def _certificate():
+    return {"route_class": "balanced", "gate": {"passed": True},
+            "checks": {"dS_br": {"value": 1e-7, "status": "pass", "na_reason": None,
+                                 "details": {"n_branch_points": 8}},
+                       "dY": {"value": None, "status": "n/a", "na_reason": "no extractor",
+                              "details": {"n_struct": 0, "dY_shunt_rel": 1e-11}}}}
+
+
+def test_validation_record_carries_the_certificate_and_explains_missing_ones(report):
+    record = report.validation_record(case_id="c", source_tool="a", export_tool="b", model_type="balanced",
+                                      result=_result(checks=_certificate()), notes="n", multi_op={"summary": {}})
+    assert record.checks["route_class"] == "balanced" and record.multi_op == {"summary": {}}
+    unwired = report.validation_record(case_id="c", source_tool="a", export_tool="b", model_type="balanced",
+                                       result=_result(), notes="n")
+    assert "not wired" in unwired.checks["na_reason"] and unwired.multi_op is None
+    pending = report.validation_record(case_id="c", source_tool="a", export_tool="b", model_type="balanced",
+                                       result=_result(status="pending", notes="vector group"), notes="n")
+    assert pending.checks["na_reason"] == "route pending: vector group"
+
+
+def test_check_cell_and_table(report):
+    record = report.validation_record(case_id="c", source_tool="a", export_tool="b", model_type="balanced",
+                                      result=_result(checks=_certificate()), notes="n")
+    assert report.check_cell(record, "dS_br") == ("1e-07", "pass")
+    assert report.check_cell(record, "dY") == ("-", "n/a (no extractor)")
+    assert report.check_cell(record, "missing")[1].startswith("n/a (")
+    lines = report.render_checks_table([record])
+    assert lines[2].startswith("| Source | Export | Case |")
+    assert lines[-1] == "| a | b | c | 1e-07 | pass | 8 | - | n/a (no extractor) | 0 | 1e-11 |"
+
+
+def test_markdown_contains_the_checks_section(report):
+    record = report.validation_record(case_id="c", source_tool="a", export_tool="b", model_type="balanced",
+                                      result=_result(checks=_certificate()), notes="n")
+    text = report.render_markdown(report.build_summary([record]), [record])
+    assert "## Branch-Flow and Admittance-Matrix Checks" in text
+
+
+def test_lambda_dir(report, tmp_path):
+    path = report._lambda_dir(tmp_path, 0.25)
+    assert path == tmp_path / "lambda_0.25" and path.is_dir()
+    assert report._lambda_dir(tmp_path, 0.25) == path  # idempotent
+
+
+def test_run_multi_op_is_off_by_default_and_runs_when_enabled(report, monkeypatch):
+    case = CanonicalCase.from_pandapower(case_id="ring", source_format="pandapower", net=ring_4bus())
+    base = _result(checks={"checks": {"dS": {"status": "pass", "value": 0.0, "ratio": 0.0}}})
+    monkeypatch.setattr(report, "MULTI_OP_ENABLED", False)
+    assert report.run_multi_op(base, lambda lam: base, case, three_phase=False) is None
+    monkeypatch.setattr(report, "MULTI_OP_ENABLED", True)
+    seen = []
+    summary = report.run_multi_op(base, lambda lam: seen.append(lam) or base, case, three_phase=False)
+    assert seen == [0.25, 1.25] and summary["summary"]["dS"]["status"] == "pass"
+
+
+def test_reimported_bus_names_maps_by_position_only_when_names_differ(report):
+    reference = ring_4bus()
+    same = CanonicalCase.from_pandapower(case_id="r", source_format="cgmes", net=ring_4bus())
+    assert report._reimported_bus_names(reference, same) == {}
+    renamed_net = ring_4bus()
+    renamed_net.bus["name"] = [f"mrid{i}" for i in range(4)]
+    renamed = CanonicalCase.from_pandapower(case_id="r", source_format="cgmes", net=renamed_net)
+    assert report._reimported_bus_names(reference, renamed) == {f"b{i}": f"mrid{i}" for i in range(4)}
+    shorter_net = pp.create_empty_network()
+    for i in range(3):
+        pp.create_bus(shorter_net, 110, name=f"m{i}")
+    shorter = CanonicalCase.from_pandapower(case_id="r", source_format="cgmes", net=shorter_net)
+    assert report._reimported_bus_names(reference, shorter) == {}

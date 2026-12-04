@@ -117,8 +117,14 @@ def validate_against_matpower(
     slack_tolerance_mva: float = BALANCED_TOLERANCES["slack_mva"],
     voltage_tolerance_pu: float = BALANCED_TOLERANCES["voltage_pu"],
     octave_binary: str | None = None,
+    hub_is_reference: bool = False,
 ) -> ValidationResult:
-    """Compare a solved hub model against MATPOWER's own solution of the source."""
+    """Compare a solved hub model against MATPOWER's own solution of the source.
+
+    hub_is_reference: True for export routes (pandapower -> .m -> MATPOWER),
+    where the hub is the reference side of the branch-flow and Y-bus checks;
+    False for imports.
+    """
     try:
         reference = solve_matpower_reference(case_path, octave_binary=octave_binary)
     except Exception as exc:  # noqa: BLE001 - record the route as pending, do not abort
@@ -173,7 +179,7 @@ def validate_against_matpower(
         candidate_p - float(reference["slack_p_mw"]),
         candidate_q - float(reference["slack_q_mvar"]),
     )
-    return ValidationResult(
+    result = ValidationResult(
         case_id=case.case_id,
         passed=(max_delta <= voltage_tolerance_pu
                 and slack_delta <= slack_tolerance_mva
@@ -188,3 +194,19 @@ def validate_against_matpower(
             "pandapower_slack_mw": candidate_p,
         },
     )
+    return _attach_checks(result, reference, solved_net, hub_is_reference=hub_is_reference)
+
+
+def _attach_checks(result: ValidationResult, payload: dict[str, Any], solved_net: Any, *,
+                 hub_is_reference: bool) -> ValidationResult:
+    """Branch-flow and Y-bus checks against MATPOWER's branch flows and makeYbus (pi model: hub built with trafo_model "pi")."""
+    from powermodelconverter.checks import routes as checks_routes
+    from powermodelconverter.checks.extract_payloads import matpower_state
+
+    names = checks_routes.positional_bus_names(solved_net, [int(entry["bus_i"]) for entry in payload["bus"]])
+    tool = checks_routes.with_base(checks_routes.capture("matpower", lambda: matpower_state(payload, names)),
+                          float(payload.get("baseMVA", solved_net.sn_mva)))
+    hub = checks_routes.hub_state(solved_net, trafo_model="pi")
+    reference, candidate = (hub, tool) if hub_is_reference else (tool, hub)
+    return checks_routes.attach(result, route_class="balanced", reference=reference, candidate=candidate,
+                       hub_base_mva=float(solved_net.sn_mva))

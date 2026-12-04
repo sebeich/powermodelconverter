@@ -41,10 +41,48 @@ function main()
         end
     end
 
+    # Branch-flow and Y-bus checks: branch flows at the solved operating point (power into the
+    # branch at each end, MW/Mvar) and the admittance matrix PowerModels builds
+    # from the same data (per unit on baseMVA, loads and generators excluded).
+    PowerModels.update_data!(data, solution)
+    flows = PowerModels.calc_branch_flow_ac(data)
+    branch_flows = Dict{String, Any}()
+    for (branch_id, flow) in flows["branch"]
+        branch = data["branch"][branch_id]
+        branch_flows[branch_id] = Dict(
+            "f_bus" => Int(branch["f_bus"]),
+            "t_bus" => Int(branch["t_bus"]),
+            "br_status" => Int(branch["br_status"]),
+            "transformer" => Bool(get(branch, "transformer", false)),
+            "pf_mw" => Float64(flow["pf"]) * base_mva,
+            "qf_mvar" => Float64(flow["qf"]) * base_mva,
+            "pt_mw" => Float64(flow["pt"]) * base_mva,
+            "qt_mvar" => Float64(flow["qt"]) * base_mva,
+        )
+    end
+
+    admittance = nothing
+    try
+        am = PowerModels.calc_admittance_matrix(data)
+        rows, cols, vals = PowerModels.SparseArrays.findnz(am.matrix)
+        admittance = Dict(
+            "idx_to_bus" => am.idx_to_bus,
+            "rows" => rows,
+            "cols" => cols,
+            "real" => real.(vals),
+            "imag" => imag.(vals),
+        )
+    catch err
+        admittance = Dict("error" => sprint(showerror, err))
+    end
+
     print(JSON3.write(Dict(
         "slack_p_mw" => slack_p,
         "slack_q_mvar" => slack_q,
         "bus_results" => bus_results,
+        "base_mva" => base_mva,
+        "branch_flows" => branch_flows,
+        "admittance" => admittance,
     )))
 end
 

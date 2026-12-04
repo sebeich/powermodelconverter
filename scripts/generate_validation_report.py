@@ -6,6 +6,7 @@ import math
 import logging
 from html import escape
 from dataclasses import asdict, dataclass
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -34,11 +35,15 @@ from powermodelconverter.runtime import resolve_julia_binary, resolve_julia_depo
 from powermodelconverter.validation.diagnostics import diagnose_case, summarize_diagnostic
 from powermodelconverter.validation.cgmes_sv import validate_against_sv_profile
 from powermodelconverter.validation.matpower_native import validate_against_matpower
+from powermodelconverter.checks import multi_op as multi_op_checks
+from powermodelconverter.checks import routes as checks_routes
 from powermodelconverter.validation.powerflow import ValidationResult, ValidationService
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DOCS_DIR = REPO_ROOT / "docs"
+# PMC_REPORT_DIR redirects the three report files (experiment runs write to
+# results/study/ and leave the committed docs/ report untouched).
+DOCS_DIR = Path(os.environ["PMC_REPORT_DIR"]).resolve() if os.environ.get("PMC_REPORT_DIR") else REPO_ROOT / "docs"
 JSON_REPORT = DOCS_DIR / "validation_report.json"
 MARKDOWN_REPORT = DOCS_DIR / "validation_report.md"
 HTML_REPORT = DOCS_DIR / "validation_report.html"
@@ -143,6 +148,12 @@ class RouteRecord:
     # Advisory pandapower.diagnostic pass over the imported hub model. Attached
     # per (case_id, source_tool) in main(); never feeds `status`.
     diagnostic: dict[str, Any] | None = None
+    # Check certificate (ValidationResult.checks): per-check value,
+    # tolerance, ratio, status in {pass, fail, n/a} and na_reason. Reported next
+    # to `status`, never folded into it; n/a is never counted as a pass.
+    checks: dict[str, Any] | None = None
+    # Several operating points (PMC_MULTI_OP=1): dS, dV, dS_br at lambda in {0.25, 1, 1.25}.
+    multi_op: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)
@@ -195,6 +206,8 @@ def main() -> None:
             diagnostics[key] = diagnose_case(case)
         return case
 
+    multi_op_cache: dict[tuple, CanonicalCase] = {}
+
     with TemporaryDirectory(prefix="pmc_validation_") as tmp:
         tmpdir = Path(tmp)
 
@@ -213,22 +226,37 @@ def main() -> None:
                 )
                 diagnose(imported_case, source_tool)
                 for export_tool in BALANCED_EXPORT_TOOLS:
+                    result = validate_balanced_export(
+                        imported_case,
+                        export_tool=export_tool,
+                        pandapower=pandapower,
+                        validator=validator,
+                        pypsa=pypsa,
+                        cgmes_export=cgmes_export,
+                        cgmes_import=cgmes_import,
+                        tmpdir=tmpdir,
+                    )
+
+                    def balanced_at(lam: float, core_case=core_case, source_tool=source_tool,
+                                    export_tool=export_tool) -> ValidationResult:
+                        lam_dir = _lambda_dir(tmpdir, lam)
+                        key = ("balanced", source_tool, core_case.case_id, lam)
+                        if key not in multi_op_cache:
+                            multi_op_cache[key] = materialize_balanced_source_case(
+                                multi_op_checks.scale_case(core_case, lam), source_tool=source_tool,
+                                pandapower=pandapower, pypsa=pypsa, cgmes_export=cgmes_export, tmpdir=lam_dir)
+                        return validate_balanced_export(
+                            multi_op_cache[key], export_tool=export_tool, pandapower=pandapower, validator=validator, pypsa=pypsa,
+                            cgmes_export=cgmes_export, cgmes_import=cgmes_import, tmpdir=lam_dir)
+
                     records.append(
                         validation_record(
                             case_id=imported_case.case_id,
                             source_tool=source_tool,
                             export_tool=export_tool,
                             model_type="balanced",
-                            result=validate_balanced_export(
-                                imported_case,
-                                export_tool=export_tool,
-                                pandapower=pandapower,
-                                validator=validator,
-                                pypsa=pypsa,
-                                cgmes_export=cgmes_export,
-                                cgmes_import=cgmes_import,
-                                tmpdir=tmpdir,
-                            ),
+                            result=result,
+                            multi_op=run_multi_op(result, balanced_at, core_case, three_phase=False),
                             notes=(
                                 "Balanced common-subset interoperability case. "
                                 "Supported elements: one slack source, buses, lines, and constant-power loads."
@@ -248,19 +276,33 @@ def main() -> None:
                 )
                 diagnose(imported_case, source_tool)
                 for export_tool in UNBALANCED_EXPORT_TOOLS:
+                    result = validate_unbalanced_export(
+                        imported_case,
+                        export_tool=export_tool,
+                        pandapower=pandapower,
+                        validator=validator,
+                        tmpdir=tmpdir,
+                    )
+
+                    def unbalanced_at(lam: float, core_case=core_case, source_tool=source_tool,
+                                      export_tool=export_tool) -> ValidationResult:
+                        lam_dir = _lambda_dir(tmpdir, lam)
+                        key = ("unbalanced", source_tool, core_case.case_id, lam)
+                        if key not in multi_op_cache:
+                            multi_op_cache[key] = materialize_unbalanced_source_case(
+                                multi_op_checks.scale_case(core_case, lam), source_tool=source_tool, tmpdir=lam_dir)
+                        return validate_unbalanced_export(
+                            multi_op_cache[key], export_tool=export_tool, pandapower=pandapower,
+                            validator=validator, tmpdir=lam_dir)
+
                     records.append(
                         validation_record(
                             case_id=imported_case.case_id,
                             source_tool=source_tool,
                             export_tool=export_tool,
                             model_type="unbalanced_3ph",
-                            result=validate_unbalanced_export(
-                                imported_case,
-                                export_tool=export_tool,
-                                pandapower=pandapower,
-                                validator=validator,
-                                tmpdir=tmpdir,
-                            ),
+                            result=result,
+                            multi_op=run_multi_op(result, unbalanced_at, core_case, three_phase=True),
                             notes=(
                                 "Unbalanced common-subset interoperability case. "
                                 "Supported elements: one slack source, buses, lines, native asymmetric loads, and the current signed-off transformer subset."
@@ -337,6 +379,7 @@ def main() -> None:
                         reference_slack_p_mw=pypower_reference.slack_p_mw,
                         reference_slack_q_mvar=pypower_reference.slack_q_mvar,
                         reference_voltages=pypower_reference.voltages,
+                        reference_state_note="no PYPOWER extractor for branch flows and Y-bus",
                     ),
                     notes=(
                         "DTU7K connected-network PYPOWER source execution, defaulting to subnet 26, "
@@ -371,6 +414,7 @@ def main() -> None:
                         reference_slack_p_mw=pypower_reference_27.slack_p_mw,
                         reference_slack_q_mvar=pypower_reference_27.slack_q_mvar,
                         reference_voltages=pypower_reference_27.voltages,
+                        reference_state_note="no PYPOWER extractor for branch flows and Y-bus",
                     ),
                     notes=(
                         "DTU7K connected-network PYPOWER source execution for subnet 27 "
@@ -569,6 +613,7 @@ def main() -> None:
                     reference_slack_p_mw=pypsa_reference.slack_p_mw,
                     reference_slack_q_mvar=pypsa_reference.slack_q_mvar,
                     reference_voltages=pypsa_reference.voltages,
+                    reference_state=pypsa_reference.check_state,
                 ),
                 notes="PyPSA NetCDF re-import validated against PyPSA AC power flow and converted back through pandapower for the current line-based balanced subset.",
             )
@@ -736,6 +781,7 @@ def main() -> None:
                         reference_slack_p_mw=native_reference.slack_p_mw,
                         reference_slack_q_mvar=native_reference.slack_q_mvar,
                         reference_voltages=native_reference.voltages,
+                        reference_state=native_reference.check_state,
                     ),
                     notes=notes,
                 )
@@ -841,6 +887,32 @@ def main() -> None:
     print(f"Wrote {HTML_REPORT}")
 
 
+MULTI_OP_ENABLED = os.environ.get("PMC_MULTI_OP", "0") == "1"
+
+
+def _lambda_dir(tmpdir: Path, lam: float) -> Path:
+    path = tmpdir / f"lambda_{lam:g}"
+    path.mkdir(exist_ok=True)
+    return path
+
+
+def run_multi_op(result: ValidationResult, run_at: Any, core_case: CanonicalCase, *,
+                 three_phase: bool) -> dict[str, Any] | None:
+    """Several operating points on a core-subset route: the core case is scaled before it is materialised
+    in the source tool's format, so both sides solve the scaled model natively.
+    Source-side convergence is judged on the scaled core model in pandapower."""
+    if not MULTI_OP_ENABLED:
+        return None
+
+    def source_converges(lam: float) -> bool:
+        scaled = multi_op_checks.scale_case(core_case, lam)
+        adapter = PandapowerAdapter()
+        (adapter.run_power_flow_3ph if three_phase else adapter.run_power_flow)(scaled)
+        return True
+
+    return multi_op_checks.evaluate(result, run_at, source_converges=source_converges)
+
+
 def self_validate_balanced(case: Any, pandapower: PandapowerAdapter, validator: ValidationService) -> ValidationResult:
     reference = pandapower.run_power_flow(case)
     # A MATPOWER-sourced case is anchored on MATPOWER. Comparing pandapower with
@@ -857,7 +929,16 @@ def self_validate_balanced(case: Any, pandapower: PandapowerAdapter, validator: 
     if case.source_format == "cgmes" and case.source_path and Path(case.source_path).exists():
         anchored = validate_against_sv_profile(case, case.source_path, reference)
         if anchored.details.get("compared_buses"):
-            return anchored
+            # CGMES branch flows would come from SvPowerFlow; the terminal
+            # mapping is not implemented yet. A Y-bus of
+            # a CGMES source exists only through pandapower's own import, so it
+            # is no independent reference.
+            return checks_routes.attach(
+                anchored, route_class="balanced",
+                reference=checks_routes.unavailable(
+                    "cgmes_sv", "CGMES SV-profile anchor: SvPowerFlow terminal mapping not implemented; "
+                    "no independent Y-bus for a CGMES source"),
+                candidate=checks_routes.hub_state(reference), hub_base_mva=float(reference.sn_mva))
     reference_slack_p, reference_slack_q = validator._extract_balanced_slack(reference)
     reference_voltages = {
         validator._bus_key(reference, int(idx)): complex(
@@ -866,11 +947,13 @@ def self_validate_balanced(case: Any, pandapower: PandapowerAdapter, validator: 
         )
         for idx, row in reference.res_bus.iterrows()
     }
+    # pandapower -> pandapower: the reference side is the same hub model.
     return validator.validate_against_pandapower(
         case,
         reference_slack_p_mw=reference_slack_p,
         reference_slack_q_mvar=reference_slack_q,
         reference_voltages=reference_voltages,
+        reference_state=checks_routes.hub_state(reference),
     )
 
 
@@ -947,6 +1030,7 @@ def validate_powermodelsdistribution(
         reference_slack_p_mw=reference.slack_p_mw,
         reference_slack_q_mvar=reference.slack_q_mvar,
         reference_node_voltages=reference.node_voltages,
+        reference_state=(getattr(reference, "check_states", None) or {}).get("phase"),
     )
 
 
@@ -970,6 +1054,7 @@ def validate_powermodelsdistribution_from_pandapower(
         reference_slack_p_mw=sum(slack[key] for key in ("p_a_mw", "p_b_mw", "p_c_mw")),
         reference_slack_q_mvar=sum(slack[key] for key in ("q_a_mvar", "q_b_mvar", "q_c_mvar")),
         reference_node_voltages=validator._extract_3ph_node_voltages(reference_net),
+        reference_state=checks_routes.hub_state(reference_net, frame="phase"),
     )
 
 
@@ -996,7 +1081,7 @@ def validate_matpower_export(
     # the hub model it came from. Re-importing through pmc's own reader instead
     # would only show the reader and writer agree with each other, which says
     # nothing about whether the file means to MATPOWER what it means to pmc.
-    return validate_against_matpower(case, path, reference)
+    return validate_against_matpower(case, path, reference, hub_is_reference=True)
 
 
 def validate_opendss_from_pandapower(
@@ -1400,7 +1485,21 @@ def validate_cgmes_from_pandapower(
         reference_slack_p_mw=reference_slack_p,
         reference_slack_q_mvar=reference_slack_q,
         reference_voltages=reference_voltages,
+        reference_state=checks_routes.hub_state(reference),
+        reference_bus_names=_reimported_bus_names(reference, reimported),
     )
+
+
+def _reimported_bus_names(reference_net: Any, reimported_case: CanonicalCase) -> dict[str, str]:
+    """Reference bus name -> re-imported bus name, positional when the names differ (as for dV)."""
+    from powermodelconverter.checks.extract_pandapower import bus_name
+
+    reimported_net = PandapowerAdapter().to_net(reimported_case)
+    reference_names = [bus_name(reference_net, int(idx)) for idx in sorted(reference_net.bus.index)]
+    reimported_names = [bus_name(reimported_net, int(idx)) for idx in sorted(reimported_net.bus.index)]
+    if set(reference_names) & set(reimported_names) or len(reference_names) != len(reimported_names):
+        return {}
+    return dict(zip(reference_names, reimported_names))
 
 
 def _reference_voltages_with_reimported_keys(
@@ -1498,8 +1597,15 @@ def validation_record(
     model_type: str,
     result: ValidationResult,
     notes: str,
+    multi_op: dict[str, Any] | None = None,
 ) -> RouteRecord:
     compared_points = result.details.get("compared_buses", result.details.get("compared_nodes"))
+    checks = getattr(result, "checks", None) or {
+        "gate": None,
+        "checks": {},
+        "na_reason": (f"route pending: {result.notes or result.details.get('error', '')}"[:300]
+                      if result.status == "pending" else "branch-flow and Y-bus checks not wired into this validator"),
+    }
     return RouteRecord(
         case_id=case_id,
         source_tool=source_tool,
@@ -1510,6 +1616,8 @@ def validation_record(
         max_voltage_delta_pu=result.max_voltage_delta_pu,
         compared_points=int(compared_points) if compared_points is not None else None,
         notes=notes,
+        checks=checks,
+        multi_op=multi_op,
     )
 
 
@@ -1675,7 +1783,47 @@ def render_markdown(summary: ValidationSummary, records: list[RouteRecord]) -> s
         ]
     )
     lines.extend(render_markdown_table(unbalanced_records))
+    lines.extend(["", "## Branch-Flow and Admittance-Matrix Checks", ""])
+    lines.extend(render_checks_table(records))
     return "\n".join(lines) + "\n"
+
+
+CHECK_COLUMNS = ("dS_br", "dY")
+
+
+def check_cell(record: RouteRecord, name: str) -> tuple[str, str]:
+    """(value, status) of one branch-flow or Y-bus check; n/a always shows its reason."""
+    checks = (record.checks or {}).get("checks") or {}
+    outcome = checks.get(name)
+    if outcome is None:
+        reason = (record.checks or {}).get("na_reason") or "route not validated"
+        return "-", f"n/a ({reason})"
+    status = outcome.get("status", "n/a")
+    if status == "n/a":
+        return format_metric(outcome.get("value")), f"n/a ({outcome.get('na_reason')})"
+    return format_metric(outcome.get("value")), status
+
+
+def render_checks_table(records: list[RouteRecord]) -> list[str]:
+    lines = [
+        "dS_br: max per-terminal branch-flow deviation (MVA). dY: max relative deviation of the Kron-reduced Y-bus. "
+        "`n/a` is shown with its reason and is never counted as a pass. A tolerance of `None` means not calibrated yet.",
+        "",
+        "| Source | Export | Case | dS_br (MVA) | dS_br status | branch points | dY_rel | dY status | n_struct | dY_shunt_rel |",
+        "| --- | --- | --- | ---: | --- | ---: | ---: | --- | ---: | ---: |",
+    ]
+    for record in records:
+        checks = (record.checks or {}).get("checks") or {}
+        sbr_value, sbr_status = check_cell(record, "dS_br")
+        y_value, y_status = check_cell(record, "dY")
+        sbr_details = (checks.get("dS_br") or {}).get("details") or {}
+        y_details = (checks.get("dY") or {}).get("details") or {}
+        lines.append(
+            f"| {record.source_tool} | {record.export_tool} | {record.case_id} | {sbr_value} | {sbr_status} | "
+            f"{sbr_details.get('n_branch_points', '-')} | {y_value} | {y_status} | "
+            f"{y_details.get('n_struct', '-')} | {format_metric(y_details.get('dY_shunt_rel'))} |"
+        )
+    return lines
 
 
 def format_metric(value: float | None) -> str:
