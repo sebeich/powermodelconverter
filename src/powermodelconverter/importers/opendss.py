@@ -220,12 +220,9 @@ class OpenDSSImportAdapter(ImportAdapter):
             length_km = length * _LENGTH_FACTORS_TO_KM.get(int(dss.Lines.Units()), 1.0)
             if length_km <= 0:
                 length_km = 0.001
-            r_ohm = float(dss.Lines.R1()) * length
-            x_ohm = float(dss.Lines.X1()) * length
-            c_nf = float(dss.Lines.C1()) * length
-            r0_ohm = float(dss.Lines.R0()) * length
-            x0_ohm = float(dss.Lines.X0()) * length
-            c0_nf = float(dss.Lines.C0()) * length
+            (z1, z0), (c1, c0) = self._line_sequence_parameters()
+            r_ohm, x_ohm, c_nf = z1.real * length, z1.imag * length, c1 * length
+            r0_ohm, x0_ohm, c0_nf = z0.real * length, z0.imag * length, c0 * length
             if self._is_switch_like_line(name, r_ohm, x_ohm, c_nf):
                 if is_unbalanced:
                     # runpp_3ph cannot robustly solve through zero-impedance bus-bus switches,
@@ -277,6 +274,41 @@ class OpenDSSImportAdapter(ImportAdapter):
             )
             if not dss.Lines.Next():
                 break
+
+    @staticmethod
+    def _sequence_from_phase_matrix(matrix: Any) -> tuple[complex, complex]:
+        """(positive, zero) sequence value of an n-phase matrix (per unit length).
+
+        Self value s = mean of the diagonal, mutual m = mean of the off-diagonal:
+        positive = s - m, zero = s + 2 m (for 3 x 3 the diagonal of the
+        symmetrical-component transform; exact for a transposed line, the
+        transposition average for an untransposed one). A single conductor has
+        positive = zero = its self value.
+        """
+        import numpy as np
+
+        matrix = np.asarray(matrix, dtype=complex)
+        n = matrix.shape[0]
+        self_value = complex(np.trace(matrix) / n)
+        if n == 1:
+            return self_value, self_value
+        mutual = complex((matrix.sum() - np.trace(matrix)) / (n * (n - 1)))
+        return self_value - mutual, self_value + 2 * mutual
+
+    def _line_sequence_parameters(self) -> tuple[tuple[complex, complex], tuple[float, float]]:
+        """((z1, z0), (c1, c0)) per unit length of the active line, from its phase matrices.
+
+        Lines.R1/X1/C1 keep their defaults when a line (or its LineCode) is
+        defined by matrices, so they cannot be used; the matrices always hold
+        the impedance OpenDSS solves with (also when r1/x1 were given)."""
+        import numpy as np
+
+        n = int(dss.Lines.Phases())
+        z = (np.asarray(dss.Lines.RMatrix(), dtype=float) + 1j * np.asarray(dss.Lines.XMatrix(), dtype=float))
+        c = np.asarray(dss.Lines.CMatrix(), dtype=float)
+        z1, z0 = self._sequence_from_phase_matrix(z.reshape(n, n))
+        c1, c0 = self._sequence_from_phase_matrix(c.reshape(n, n))
+        return (z1, z0), (c1.real, c0.real)
 
     def _is_switch_like_line(self, name: str, r_ohm: float, x_ohm: float, c_nf: float) -> bool:
         if name.lower().startswith("sw"):
@@ -473,13 +505,16 @@ class OpenDSSImportAdapter(ImportAdapter):
 
         for group in grouped.values():
             first = group[0]
+            # A single-phase unit's kV is its winding voltage; wye-connected units are
+            # line-to-neutral, so the three-phase equivalent is rated at sqrt(3) times it.
+            line_to_line = 3 ** 0.5 if first.phase_count == 1 and first.vector_group.upper().startswith("Y") else 1.0
             aggregated.append(
                 _TransformerSpec(
                     name=re.sub(r"[a-z]$", "", first.name, flags=re.IGNORECASE),
                     buses=first.buses,
                     sn_mva=sum(item.sn_mva for item in group),
-                    vn_hv_kv=first.vn_hv_kv,
-                    vn_lv_kv=first.vn_lv_kv,
+                    vn_hv_kv=first.vn_hv_kv * line_to_line,
+                    vn_lv_kv=first.vn_lv_kv * line_to_line,
                     vk_percent=max(max(item.vk_percent for item in group), 0.3),
                     vkr_percent=max(max(item.vkr_percent for item in group), 0.003),
                     pfe_kw=sum(item.pfe_kw for item in group),

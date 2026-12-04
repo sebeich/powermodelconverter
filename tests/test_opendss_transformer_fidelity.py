@@ -321,3 +321,54 @@ def test_grounded_wye_wye_transformer_imports_as_ynyn_and_solves_three_phase(tmp
     imported = OpenDSSImportAdapter().import_case(path)
     assert PandapowerAdapter().to_net(imported).trafo.vector_group.tolist() == ["YNyn"]
     PandapowerAdapter().run_power_flow_3ph(imported)  # raised NotImplementedError for "Yyn"
+
+
+def test_sequence_from_phase_matrix_matches_the_symmetrical_components():
+    import numpy as np
+
+    z = np.array([[0.35 + 1.02j, 0.16 + 0.50j, 0.16 + 0.42j],
+                  [0.16 + 0.50j, 0.34 + 1.05j, 0.15 + 0.38j],
+                  [0.16 + 0.42j, 0.15 + 0.38j, 0.35 + 1.04j]])
+    a = np.exp(2j * np.pi / 3)
+    t = np.array([[1, 1, 1], [1, a, a * a], [1, a * a, a]])
+    z012 = np.linalg.inv(t) @ z @ t
+    z1, z0 = OpenDSSImportAdapter._sequence_from_phase_matrix(z)
+    assert z1 == pytest.approx(z012[1, 1]) and z0 == pytest.approx(z012[0, 0])
+    # a matrix built from sequence values gives them back
+    zs, zm = (2 * (0.2 + 0.4j) + (0.6 + 1.2j)) / 3, ((0.6 + 1.2j) - (0.2 + 0.4j)) / 3
+    built = np.full((3, 3), zm) + np.eye(3) * (zs - zm)
+    assert OpenDSSImportAdapter._sequence_from_phase_matrix(built) == (pytest.approx(0.2 + 0.4j),
+                                                                       pytest.approx(0.6 + 1.2j))
+    assert OpenDSSImportAdapter._sequence_from_phase_matrix(np.array([[0.3 + 0.6j]])) == (0.3 + 0.6j, 0.3 + 0.6j)
+
+
+def test_matrix_defined_lines_import_their_matrix_impedance(tmp_path):
+    """Lines.R1/X1 keep OpenDSS's defaults when a LineCode is given as matrices."""
+    (tmp_path / "m.dss").write_text(
+        "Clear\nSet DefaultBaseFrequency=60\n"
+        "New Circuit.m basekv=4.16 pu=1 phases=3 bus1=A\n"
+        "New LineCode.mtx nphases=3 units=mi rmatrix=[0.3465 | 0.1560 0.3375 | 0.1580 0.1535 0.3414] "
+        "xmatrix=[1.0179 | 0.5017 1.0478 | 0.4236 0.3849 1.0348] cmatrix=[0 | 0 0 | 0 0 0]\n"
+        "New Line.L1 phases=3 bus1=A bus2=B linecode=mtx length=1 units=mi\n"
+        "New Load.LD bus1=B phases=3 kv=4.16 kW=500 kvar=200 model=1\n"
+        "Set Voltagebases=[4.16]\nCalcVoltageBases\nSolve\n")
+    importer = OpenDSSImportAdapter()
+    net = importer.import_case(tmp_path / "m.dss").net
+    line = net.line.iloc[0]
+    km = float(line.length_km)
+    self_r, mutual_r = (0.3465 + 0.3375 + 0.3414) / 3, (0.1560 + 0.1580 + 0.1535) / 3
+    self_x, mutual_x = (1.0179 + 1.0478 + 1.0348) / 3, (0.5017 + 0.4236 + 0.3849) / 3
+    assert float(line.r_ohm_per_km) * km == pytest.approx(self_r - mutual_r, rel=1e-6)
+    assert float(line.x_ohm_per_km) * km == pytest.approx(self_x - mutual_x, rel=1e-6)
+    assert float(line.r0_ohm_per_km) * km == pytest.approx(self_r + 2 * mutual_r, rel=1e-6)
+    assert float(line.x0_ohm_per_km) * km == pytest.approx(self_x + 2 * mutual_x, rel=1e-6)
+
+
+def test_single_phase_wye_regulators_aggregate_to_the_line_to_line_rating():
+    net = OpenDSSImportAdapter().import_case(OPENDSS_CASES / "IEEE13Nodeckt.dss").net
+    regulator = net.trafo[net.trafo.name.str.lower() == "reg"].iloc[0] if (net.trafo.name.str.lower() == "reg").any() \
+        else net.trafo[net.trafo.name.str.lower().str.startswith("reg")].iloc[0]
+    assert float(regulator.vn_hv_kv) == pytest.approx(2.4 * 3 ** 0.5, rel=1e-9)
+    assert float(regulator.vn_lv_kv) == pytest.approx(2.4 * 3 ** 0.5, rel=1e-9)
+    bus650 = net.bus[net.bus.name.astype(str).str.lower() == "650"].iloc[0]
+    assert float(bus650.vn_kv) == pytest.approx(4.16, rel=1e-3)
