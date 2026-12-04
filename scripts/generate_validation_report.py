@@ -1026,7 +1026,9 @@ def validate_powermodelsdistribution(
     tmpdir: Path,
 ) -> ValidationResult:
     destination = tmpdir / f"{case.case_id}_powermodelsdistribution.dss"
-    path = PowerModelsDistributionAdapter().export_input(case, destination)
+    # from_hub: convert the hub model; copying a .dss source verbatim would make
+    # the route compare the source file with itself.
+    path = PowerModelsDistributionAdapter().export_input(case, destination, from_hub=True)
     return validator.validate_powermodelsdistribution_export(
         case,
         pmd_input_path=path,
@@ -1048,7 +1050,7 @@ def validate_powermodelsdistribution_from_pandapower(
     tmpdir: Path,
 ) -> ValidationResult:
     destination = tmpdir / f"{case.case_id}_powermodelsdistribution.dss"
-    path = PowerModelsDistributionAdapter().export_input(case, destination)
+    path = PowerModelsDistributionAdapter().export_input(case, destination, from_hub=True)
     reference_net = pandapower.run_power_flow_3ph(case)
     slack = validator._extract_3ph_slack(reference_net)
     return validator.validate_powermodelsdistribution_export(
@@ -1097,7 +1099,7 @@ def validate_opendss_from_pandapower(
     tmpdir: Path,
 ) -> ValidationResult:
     destination = tmpdir / f"{case.case_id}.dss"
-    path = OpenDSSExportAdapter().export_case(case, destination)
+    path = OpenDSSExportAdapter().export_case(case, destination, from_hub=True)
     reference = OpenDSSImportAdapter().solve_source_case(path)
     if case.is_unbalanced:
         return validator.validate_pandapower_unbalanced_against_opendss(case, reference)

@@ -20,11 +20,18 @@ class OpenDSSExportAdapter:
     def __init__(self) -> None:
         self._pandapower = PandapowerAdapter()
 
-    def export_case(self, case: CanonicalCase, destination: str | Path) -> Path:
+    def export_case(self, case: CanonicalCase, destination: str | Path, *, from_hub: bool = False) -> Path:
+        """Write the case as an OpenDSS script.
+
+        A case read from a .dss file is copied verbatim unless ``from_hub`` is
+        set: the copy is the most faithful OpenDSS representation for a user, but
+        it bypasses the conversion, so validation routes must pass from_hub=True.
+        """
         path = Path(destination)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        if case.source_format == "opendss" and case.source_path is not None and case.source_path.suffix.lower() == ".dss":
+        if (not from_hub and case.source_format == "opendss" and case.source_path is not None
+                and case.source_path.suffix.lower() == ".dss"):
             if case.source_path.resolve() == path.resolve():
                 return path
             shutil.copy2(case.source_path, path)

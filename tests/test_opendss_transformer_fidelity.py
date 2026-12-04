@@ -115,3 +115,27 @@ def test_base_frequency_does_not_leak_between_files(tmp_path):
     import opendssdirect as dss
 
     assert dss.Solution.Frequency() == 60.0 and snapshot.voltages
+
+
+def test_from_hub_converts_instead_of_copying_the_source_file(tmp_path):
+    source = OPENDSS_CASES / "minimal_radial.dss"
+    case = OpenDSSImportAdapter().import_case(source)
+    copied = OpenDSSExportAdapter().export_case(case, tmp_path / "copy.dss")
+    assert Path(copied).read_bytes() == source.read_bytes()
+    converted = Path(OpenDSSExportAdapter().export_case(case, tmp_path / "hub.dss", from_hub=True)).read_text()
+    assert converted != source.read_text() and "Set DefaultBaseFrequency=60" in converted
+
+
+def test_validation_routes_export_from_the_hub(tmp_path):
+    """The report's OpenDSS and PMD routes must exercise the conversion, not copy the source."""
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import generate_validation_report as report
+    from powermodelconverter.validation.engine import ValidationService
+
+    source = OPENDSS_CASES / "minimal_radial.dss"
+    case = OpenDSSImportAdapter().import_case(source)
+    result = report.validate_opendss_from_pandapower(case, ValidationService(attach_diagnostics=False), tmp_path)
+    written = (tmp_path / f"{case.case_id}.dss").read_text()
+    assert written != source.read_text() and result.checks["checks"]["dY"]["value"] is not None
