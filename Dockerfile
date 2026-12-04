@@ -44,12 +44,23 @@ COPY scripts /opt/powermodelconverter/scripts
 COPY tests /opt/powermodelconverter/tests
 COPY docs /opt/powermodelconverter/docs
 COPY LICENSE CITATION.cff /opt/powermodelconverter/
+COPY docker/constraints-pinned.txt /opt/powermodelconverter/docker/constraints-pinned.txt
 
-RUN python -m pip install --upgrade pip setuptools wheel \
-    && python -m pip install -e ".[dev,ding0,reproduction]" \
-    && python -m pip install --no-deps "ding0==0.2.1"
+# Resolve Python packages as of a fixed date, with exact tool versions pinned
+# on top (docker/constraints-pinned.txt), so that rebuilds are reproducible.
+ARG PMC_EXCLUDE_NEWER=2026-09-17T23:59:59Z
+RUN python -m pip install --upgrade pip uv \
+    && uv pip install --system --exclude-newer "${PMC_EXCLUDE_NEWER}" \
+        -c docker/constraints-pinned.txt setuptools wheel \
+    && uv pip install --system --exclude-newer "${PMC_EXCLUDE_NEWER}" \
+        -c docker/constraints-pinned.txt -e ".[dev,ding0,reproduction]" \
+    && uv pip install --system --no-deps --exclude-newer "${PMC_EXCLUDE_NEWER}" "ding0==0.2.1" \
+    && uv pip freeze --system > /opt/pmc-env.lock
 
-RUN bash scripts/bootstrap_julia_env.sh
+RUN bash scripts/bootstrap_julia_env.sh \
+    && for p in src/powermodelconverter/julia src/powermodelconverter/julia_pmd; do \
+         JULIA_PROJECT="$p" julia -e 'using Pkg; Pkg.status(mode=Pkg.PKGMODE_MANIFEST)' ; \
+       done >> /opt/pmc-env.lock 2>&1
 
 COPY docker/entrypoint.sh /usr/local/bin/powermodelconverter-entrypoint
 RUN chmod +x /usr/local/bin/powermodelconverter-entrypoint

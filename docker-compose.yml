@@ -38,6 +38,25 @@ services:
     command:
       - capabilities
 
+  # Experiments: `docker compose run --rm experiments --experiment inventory`.
+  # scripts/run_experiment.sh does the same and also passes the local image id.
+  experiments:
+    image: pmc:pinned
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    environment:
+      JULIA_DEPOT_PATH: /opt/powermodelconverter/.julia_depot
+      MPLCONFIGDIR: /tmp/matplotlib
+      PMC_IMAGE_TAG: pmc:pinned
+      PMC_IMAGE_ID: ${PMC_IMAGE_ID:-}
+    entrypoint:
+      - /usr/bin/tini
+      - --
+      - /usr/local/bin/powermodelconverter-entrypoint
+      - python
+      - experiments/fault_injection/run.py
+
   merge:
     image: pmc:latest
     working_dir: /workspace

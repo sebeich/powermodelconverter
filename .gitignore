@@ -58,3 +58,7 @@ src/powermodelconverter/data/exports/*.pandapower_all_islands/
 src/powermodelconverter/data/samples/**/*.pypsa.nc
 src/powermodelconverter/data/samples/**/*.pandapower-split.json
 
+
+# Experiment outputs stay local.
+results/study/*
+!results/study/.gitkeep

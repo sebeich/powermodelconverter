@@ -1,0 +1,8 @@
+# Exact pins for the reproducible image (pmc:pinned).
+#   pandapower 3.5.4, pypsa 1.2.4, opendssdirect.py 0.9.4 (DSS C-API 0.14.5)
+# Everything else is resolved with `uv --exclude-newer` at a fixed date
+# (PMC_EXCLUDE_NEWER in the Dockerfile). The resolved set is written to
+# /opt/pmc-env.lock inside the image.
+pandapower==3.5.4
+pypsa==1.2.4
+opendssdirect.py==0.9.4
