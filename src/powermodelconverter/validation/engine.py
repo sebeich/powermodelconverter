@@ -111,6 +111,7 @@ class ValidationService:
         reference_state: ToolState | None = None,
         reference_state_note: str = "no reference-side extractor for this route's source",
         checks_route_class: str = "balanced",
+        check_class: str | None = None,
         hub_trafo_model: str = "t",
         reference_bus_names: dict[str, str] | None = None,
     ) -> ValidationResult:
@@ -146,9 +147,10 @@ class ValidationService:
         reference = reference_state or checks_routes.unavailable("reference", reference_state_note)
         if reference_bus_names:
             reference = checks_routes.rename_buses(reference, reference_bus_names)
-        return checks_routes.attach(result, route_class=checks_route_class, reference=reference,
-                           candidate=checks_routes.hub_state(net, trafo_model=hub_trafo_model),
-                           hub_base_mva=float(net.sn_mva))
+        return checks_routes.attach(result, route_class=checks_route_class, check_class=check_class,
+                                    reference=reference,
+                                    candidate=checks_routes.hub_state(net, trafo_model=hub_trafo_model),
+                                    hub_base_mva=float(net.sn_mva))
 
     @_with_diagnostic
     def validate_opendss_roundtrip(
@@ -159,6 +161,10 @@ class ValidationService:
     ) -> ValidationResult:
         kwargs.setdefault("reference_state", reference.check_states.get("balanced"))
         kwargs.setdefault("reference_state_note", "OpenDSS snapshot carries no branch-flow/Y-bus state")
+        # dS/dV keep the balanced bounds this route has always used; the new checks
+        # share the OpenDSS class with the export routes (OpenDSS's convergence
+        # tolerance must not set the bounds of every balanced route).
+        kwargs.setdefault("check_class", "opendss_balanced")
         return self.validate_against_pandapower(
             case,
             reference_slack_p_mw=reference.slack_p_mw,

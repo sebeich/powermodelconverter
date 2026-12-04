@@ -50,11 +50,12 @@ METRICS: dict[str, tuple[str, str | None, str]] = {
     "dY_abs": ("dY", "dY_abs", "p.u."),
     "dY_diag_rel": ("dY", "dY_diag_rel", "-"),
     "dY_offdiag_rel": ("dY", "dY_offdiag_rel", "-"),
-    "dY_shunt_rel": ("dY", "dY_shunt_rel", "-"),
+    "dY_shunt_rel": ("dY_shunt", None, "-"),
 }
 # Metrics that get a tolerance (the gating set) and the tolerance key they set.
-TOLERANCE_KEYS = {"dS": "slack_mva", "dV": "voltage_pu", "dS_br": "tau_Sbr", "dY_rel": "tau_Yrel"}
-NEW_METRICS = ("dS_br", "dY_rel")
+TOLERANCE_KEYS = {"dS": "slack_mva", "dV": "voltage_pu", "dS_br": "tau_Sbr", "dY_rel": "tau_Yrel",
+                  "dY_shunt_rel": "tau_Yshunt"}
+NEW_METRICS = ("dS_br", "dY_rel", "dY_shunt_rel")
 RETROSPECTIVE_METRICS = ("dS", "dV")
 
 # ---------------------------------------------------------------------------
@@ -71,7 +72,10 @@ RETROSPECTIVE_METRICS = ("dS", "dV")
 #   dV [p.u.]: the voltage tolerance where the solver stops on a voltage step
 #     (OpenDSS), otherwise 1e-8 p.u. (Newton/Ipopt converge quadratically; a
 #     1e-8 p.u. power mismatch leaves voltage errors of that order);
-#   Y-bus metrics are assembled, not solved: floating-point floor 1e-12.
+#   Y-bus metrics are assembled, not solved. Their floor is the precision of
+#   the exchange formats: the text writers print 12 significant digits
+#   (relative rounding <= 5e-13 per parameter); Y_FLOOR = 1e-10 leaves a factor
+#   200 so that cases outside the inventory cannot fail on print rounding.
 # A route's floor is the largest floor of the tools on its two sides.
 SOLVER_FLOORS: dict[str, dict[str, float]] = {
     "pandapower": {"power": 1e-8, "voltage": 1e-8},
@@ -85,7 +89,7 @@ SOLVER_FLOORS: dict[str, dict[str, float]] = {
 }
 TOOL_ALIASES = {"pm.jl": "matpower", "powersystems.jl": "powermodels", "powersystems": "powermodels",
                 "pypsa-eur": "pypsa"}
-Y_FLOOR = 1e-12
+Y_FLOOR = 1e-10
 
 
 def tool_floor(tool: str, kind: str) -> float:
@@ -186,6 +190,7 @@ def residual_rows(report: dict[str, Any], exclusions: list[Exclusion]) -> list[d
         row: dict[str, Any] = {key: record.get(key) for key in ("case_id", "source_tool", "export_tool",
                                                                "model_type", "status")}
         row["route_class"] = route_class
+        row["check_class"] = certificate.get("check_class") or route_class
         row["passing"] = record.get("status") == "validated"
         for metric, (check, key, _unit) in METRICS.items():
             outcome = checks.get(check) or {}
@@ -217,8 +222,13 @@ def residual_rows(report: dict[str, Any], exclusions: list[Exclusion]) -> list[d
     return rows
 
 
+def metric_class(row: dict[str, Any], metric: str) -> str | None:
+    """dS and dV are judged per route class; the new checks per check class."""
+    return row["route_class"] if metric in RETROSPECTIVE_METRICS else row.get("check_class") or row["route_class"]
+
+
 def included(row: dict[str, Any], metric: str) -> bool:
-    if not row["passing"] or row[metric] is None or not row["route_class"]:
+    if not row["passing"] or row[metric] is None or not metric_class(row, metric):
         return False
     excluded = row["excluded_metrics"]
     return not (excluded == "all" or (excluded and metric in excluded.split("|")))
@@ -240,10 +250,12 @@ def _percentile(values: list[float], q: float) -> float:
 
 def statistics(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = []
-    classes = sorted({row["route_class"] for row in rows if row["route_class"]})
+    classes = sorted({metric_class(row, metric) for row in rows for metric in METRICS} - {None})
     for route_class in classes:
-        members = [row for row in rows if row["route_class"] == route_class]
         for metric in METRICS:
+            members = [row for row in rows if metric_class(row, metric) == route_class]
+            if not members:
+                continue
             values = [row[metric] for row in members if included(row, metric)]
             stat = {"route_class": route_class, "metric": metric, "unit": METRICS[metric][2],
                     "n_records": len(members), "n_used": len(values),
@@ -276,7 +288,8 @@ def apply_rule(stats: list[dict[str, Any]], rows: list[dict[str, Any]], k: float
         entry: dict[str, Any] = {}
         for metric in NEW_METRICS + RETROSPECTIVE_METRICS:
             stat = by_key.get((route_class, metric), {})
-            floors = [row[f"{metric}_floor"] for row in rows if row["route_class"] == route_class and included(row, metric)]
+            floors = [row[f"{metric}_floor"] for row in rows
+                      if metric_class(row, metric) == route_class and included(row, metric)]
             floor = max(floors) if floors else None
             observed = stat.get("max")
             if observed is None:
@@ -292,7 +305,7 @@ def apply_rule(stats: list[dict[str, Any]], rows: list[dict[str, Any]], k: float
             if "max_over_lambda" in stat:
                 item["max_over_lambda"] = stat["max_over_lambda"]
                 item["tau_if_lambda_included"] = max(round_up_125(stat["max_over_lambda"] * k), floor or 0.0)
-            if metric in RETROSPECTIVE_METRICS:
+            if metric in RETROSPECTIVE_METRICS and route_class in ROUTE_CLASS_TOLERANCES:
                 current = ROUTE_CLASS_TOLERANCES[route_class][TOLERANCE_KEYS[metric]]
                 item["current"] = current
                 item["current_over_rule"] = current / tau if tau else None

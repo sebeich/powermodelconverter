@@ -8,6 +8,8 @@ OPENDSS_UNBALANCED_TOLERANCES = {"slack_mva": 1e-3, "voltage_pu": 1.6e-3}
 #
 # tau_Sbr  [MVA]  bound on dS_br, the largest per-terminal branch-flow mismatch
 # tau_Yrel [-]    bound on dY_rel, the largest relative Y-bus entry mismatch
+# tau_Yshunt [-]  bound on dY_shunt_rel, the largest relative error of the
+#                 effective shunt to ground per node (row sums of Y)
 #
 # None means "not calibrated yet": the metric is computed and reported, but the
 # check reports status n/a and does not gate. The values come from the
@@ -15,11 +17,11 @@ OPENDSS_UNBALANCED_TOLERANCES = {"slack_mva": 1e-3, "voltage_pu": 1.6e-3}
 # largest observed value x 10, rounded up to the 1-2-5 series, never below the
 # solver convergence tolerance).
 NEW_CHECK_TOLERANCES = {
-    "balanced": {"tau_Sbr": None, "tau_Yrel": None},
-    "unbalanced_pp": {"tau_Sbr": None, "tau_Yrel": None},
-    "unbalanced_pmd": {"tau_Sbr": None, "tau_Yrel": None},
-    "opendss_balanced": {"tau_Sbr": None, "tau_Yrel": None},
-    "opendss_unbalanced": {"tau_Sbr": None, "tau_Yrel": None},
+    "balanced": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
+    "unbalanced_pp": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
+    "unbalanced_pmd": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
+    "opendss_balanced": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
+    "opendss_unbalanced": {"tau_Sbr": None, "tau_Yrel": None, "tau_Yshunt": None},
 }
 
 ROUTE_CLASS_TOLERANCES = {

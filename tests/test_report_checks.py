@@ -59,7 +59,7 @@ def test_check_cell_and_table(report):
     assert report.check_cell(record, "missing")[1].startswith("n/a (")
     lines = report.render_checks_table([record])
     assert lines[2].startswith("| Source | Export | Case |")
-    assert lines[-1] == "| a | b | c | 1e-07 | pass | 8 | - | n/a (no extractor) | 0 | 1e-11 |"
+    assert lines[-1].startswith("| a | b | c | 1e-07 | pass | 8 | - | n/a (no extractor) | 0 | - | n/a (")
 
 
 def test_markdown_contains_the_checks_section(report):

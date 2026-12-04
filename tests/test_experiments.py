@@ -31,6 +31,7 @@ def _record(case_id, source="pandapower", export="matpower", route_class="balanc
         "dY": _check(dy, details={"dY_abs": dy, "dY_diag_rel": dy, "dY_offdiag_rel": dy / 2, "n_struct": 0,
                                   "n_common_nodes": 4, "dY_argmax": ["a", "b"], "dY_shunt_rel": shunt,
                                   "dY_shunt_argmax": "a"}),
+        "dY_shunt": _check(shunt, details={"dY_shunt_argmax": "a"}),
     }
     record = {"case_id": case_id, "source_tool": source, "export_tool": export, "model_type": "balanced",
               "status": status, "slack_delta_mva": ds, "max_voltage_delta_pu": dv, "compared_points": 4,
@@ -68,7 +69,8 @@ def test_tool_and_record_floors():
     record = {"source_tool": "pandapower", "export_tool": "opendss"}
     assert calibrate.record_floor(record, "dS_br") == 1e-4
     assert calibrate.record_floor(record, "dV") == 1e-4
-    assert calibrate.record_floor(record, "dY_rel") == calibrate.Y_FLOOR
+    assert calibrate.record_floor(record, "dY_rel") == calibrate.Y_FLOOR == 1e-10
+    assert calibrate.record_floor(record, "dY_shunt_rel") == calibrate.Y_FLOOR
     assert calibrate.record_floor(record, "dS_br_rel") == 0.0
     assert calibrate.record_floor({"source_tool": "pandapower", "export_tool": "pandapower"}, "dS") == 1e-8
 
@@ -133,7 +135,10 @@ def test_residual_rows_inclusion_statistics_and_rule():
     assert proposal["dS_br"]["rounded_125"] == pytest.approx(5e-6)
     assert proposal["dS_br"]["tau"] == pytest.approx(5e-6) and not proposal["dS_br"]["floor_binding"]
     assert proposal["dS_br"]["tau_if_lambda_included"] == pytest.approx(5e-5)
-    assert proposal["dY_rel"]["tau"] == pytest.approx(5e-11)
+    # max 2.5e-12 x 10 = 2.5e-11 -> 5e-11, below the 1e-10 format-precision floor
+    assert proposal["dY_rel"]["rounded_125"] == pytest.approx(5e-11)
+    assert proposal["dY_rel"]["tau"] == pytest.approx(1e-10) and proposal["dY_rel"]["floor_binding"]
+    assert "dY_shunt_rel" in proposal
     # dS: max 1e-7 x 10 = 1e-6 -> 1e-6 = floor; current 1e-3 is 1000x looser than the rule
     assert proposal["dS"]["tau"] == pytest.approx(1e-6)
     assert proposal["dS"]["current_over_rule"] == pytest.approx(1e3)
@@ -270,3 +275,15 @@ def test_compare_reports_and_main(tmp_path, capsys):
     new_path.write_text(json.dumps(new))
     assert compare_reports.main([str(old_path), str(new_path), "--out", str(out)]) == 0
     assert json.loads(out.read_text())["n_differing"] == 3
+
+
+def test_new_metrics_are_grouped_by_check_class():
+    record = _record("o", source="opendss", export="pandapower", dsbr=2e-4)
+    record["checks"]["check_class"] = "opendss_balanced"
+    rows = calibrate.residual_rows(_report(record, _record("p")), [])
+    assert calibrate.metric_class(rows[0], "dS") == "balanced"
+    assert calibrate.metric_class(rows[0], "dS_br") == "opendss_balanced"
+    proposal = calibrate.apply_rule(calibrate.statistics(rows), rows)
+    assert proposal["opendss_balanced"]["dS_br"]["max_observed"] == 2e-4
+    assert proposal["balanced"]["dS_br"]["max_observed"] == 1e-7  # the OpenDSS record does not loosen it
+    assert proposal["balanced"]["dS"]["n_used"] == 2

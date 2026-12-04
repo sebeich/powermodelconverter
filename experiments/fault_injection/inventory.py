@@ -21,7 +21,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-CHECK_NAMES = ("dS", "dV", "dS_br", "dY")
+CHECK_NAMES = ("dS", "dV", "dS_br", "dY", "dY_shunt")
 DETAIL_FIELDS = {
     "dS_br": ("dS_br_rel", "dP_loss", "n_branch_points", "n_unmatched_reference", "n_unmatched_candidate"),
     "dY": ("dY_abs", "dY_diag_rel", "dY_offdiag_rel", "n_struct", "n_common_nodes", "dY_argmax", "dY_shunt_rel",
@@ -52,7 +52,8 @@ def _flat(value: Any) -> Any:
 
 
 def write_checks_csv(records: list[dict[str, Any]], path: Path) -> Path:
-    columns = ["case_id", "source_tool", "export_tool", "model_type", "status", "route_class", "gate_passed",
+    columns = ["case_id", "source_tool", "export_tool", "model_type", "status", "route_class", "check_class",
+               "gate_passed",
                "failed_checks", "na_checks", "reference_side", "candidate_side"]
     for name in CHECK_NAMES:
         columns += [f"{name}_value", f"{name}_tolerance", f"{name}_ratio", f"{name}_status", f"{name}_na_reason"]
@@ -72,6 +73,7 @@ def write_checks_csv(records: list[dict[str, Any]], path: Path) -> Path:
                                                                    "model_type", "status")}
             row.update({
                 "route_class": certificate.get("route_class"),
+                "check_class": certificate.get("check_class"),
                 "gate_passed": gate.get("passed"),
                 "failed_checks": _flat(gate.get("failed_checks", [])),
                 "na_checks": _flat(gate.get("not_applicable_checks", [])),

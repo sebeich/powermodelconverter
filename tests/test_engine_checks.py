@@ -34,7 +34,7 @@ def _ring_case():
 def _assert_certificate(result, route_class, reference_side, candidate_side):
     checks = result.checks
     assert checks["route_class"] == route_class
-    assert set(checks["checks"]) == {"dS", "dV", "dS_br", "dY"}
+    assert set(checks["checks"]) == {"dS", "dV", "dS_br", "dY", "dY_shunt"}
     assert checks["reference_side"] == reference_side and checks["candidate_side"] == candidate_side
     assert result.passed in (True, False)  # the existing verdict is still computed
     return checks["checks"]
@@ -93,6 +93,7 @@ def test_opendss_import_routes(service):
     balanced = OPENDSS_CASES / "minimal_radial.dss"
     result = service.validate_opendss_roundtrip(importer.import_case(balanced), importer.solve_source_case(balanced))
     _assert_certificate(result, "balanced", "opendss", "pandapower")
+    assert result.checks["check_class"] == "opendss_balanced"
     unbalanced = OPENDSS_CASES / "minimal_unbalanced_branch.dss"
     result = service.validate_opendss_unbalanced_roundtrip(importer.import_case(unbalanced),
                                                            importer.solve_source_case(unbalanced))

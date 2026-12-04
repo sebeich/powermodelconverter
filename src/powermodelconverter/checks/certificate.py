@@ -24,7 +24,7 @@ from powermodelconverter.validation.tolerances import route_class_tolerances
 PASS = "pass"
 FAIL = "fail"
 NA = "n/a"
-GATING_CHECKS = ("dS", "dV", "dS_br", "dY")
+GATING_CHECKS = ("dS", "dV", "dS_br", "dY", "dY_shunt")
 
 
 @dataclass(slots=True)
@@ -85,17 +85,25 @@ def branch_flow_check(reference: ToolState, candidate: ToolState, route_class: s
     return _judge("dS_br", comparison.dS_br, tol, details)
 
 
-def admittance_check(reference: ToolState, candidate: ToolState, route_class: str) -> CheckOutcome:
-    tol = route_class_tolerances(route_class)["tau_Yrel"]
+def admittance_checks(reference: ToolState, candidate: ToolState, route_class: str) -> list[CheckOutcome]:
+    """The Y-bus entry check (dY) and the effective-shunt check (dY_shunt) from one comparison.
+
+    dY_rel is relative per entry, and diagonal entries are dominated by series
+    admittances, so shunt errors (line charging, shunts, magnetising branches)
+    hardly move it; dY_shunt compares the row sums of the reduced matrix.
+    """
+    tolerances = route_class_tolerances(route_class)
+    tol, tol_shunt = tolerances["tau_Yrel"], tolerances["tau_Yshunt"]
     for side in (reference, candidate):
         if side.admittance is None:
             reason = side.na_reasons.get("admittance", f"{side.source}: admittance matrix not extracted")
-            return CheckOutcome("dY", None, tol, NA, reason)
+            return [CheckOutcome("dY", None, tol, NA, reason), CheckOutcome("dY_shunt", None, tol_shunt, NA, reason)]
     try:
         sequence = reference.admittance.frame == "phase" and candidate.admittance.frame == "phase"
         comparison = compare_admittance(reference.admittance, candidate.admittance, sequence=sequence)
     except KronReductionError as exc:
-        return CheckOutcome("dY", None, tol, NA, f"Kron reduction not possible: {exc}")
+        reason = f"Kron reduction not possible: {exc}"
+        return [CheckOutcome("dY", None, tol, NA, reason), CheckOutcome("dY_shunt", None, tol_shunt, NA, reason)]
     details = {
         **comparison.as_dict(),
         "reference_transformer_model": reference.admittance.transformer_model,
@@ -103,15 +111,22 @@ def admittance_check(reference: ToolState, candidate: ToolState, route_class: st
         "notes": reference.admittance.notes + candidate.admittance.notes,
     }
     if comparison.n_struct > 0:
-        return CheckOutcome("dY", comparison.dY_rel, tol, FAIL, None, {**details, "reason": "structural mismatch (n_struct > 0)"})
-    return _judge("dY", comparison.dY_rel, tol, details)
+        entries = CheckOutcome("dY", comparison.dY_rel, tol, FAIL, None,
+                               {**details, "reason": "structural mismatch (n_struct > 0)"})
+    else:
+        entries = _judge("dY", comparison.dY_rel, tol, details)
+    shunt = _judge("dY_shunt", comparison.dY_shunt_rel, tol_shunt,
+                   {"dY_shunt_argmax": comparison.shunt_argmax, "n_common_nodes": comparison.n_common_nodes})
+    return [entries, shunt]
+
+
+def admittance_check(reference: ToolState, candidate: ToolState, route_class: str) -> CheckOutcome:
+    """The dY outcome alone (see admittance_checks)."""
+    return admittance_checks(reference, candidate, route_class)[0]
 
 
 def run_new_checks(reference: ToolState, candidate: ToolState, route_class: str) -> list[CheckOutcome]:
-    return [
-        branch_flow_check(reference, candidate, route_class),
-        admittance_check(reference, candidate, route_class),
-    ]
+    return [branch_flow_check(reference, candidate, route_class), *admittance_checks(reference, candidate, route_class)]
 
 
 def gate(outcomes: list[CheckOutcome]) -> dict[str, Any]:
@@ -127,9 +142,13 @@ def gate(outcomes: list[CheckOutcome]) -> dict[str, Any]:
     }
 
 
-def certificate_fields(outcomes: list[CheckOutcome], route_class: str) -> dict[str, Any]:
+def certificate_fields(outcomes: list[CheckOutcome], route_class: str,
+                       check_class: str | None = None) -> dict[str, Any]:
+    """route_class: class of the existing dS/dV tolerances; check_class: class of the
+    branch-flow and Y-bus tolerances (defaults to route_class)."""
     return {
         "route_class": route_class,
+        "check_class": check_class or route_class,
         "checks": {o.name: o.as_dict() for o in outcomes},
         "gate": gate(outcomes),
     }
@@ -142,6 +161,7 @@ __all__ = [
     "NA",
     "PASS",
     "admittance_check",
+    "admittance_checks",
     "branch_flow_check",
     "certificate_fields",
     "existing_checks",

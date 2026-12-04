@@ -183,8 +183,15 @@ def attach(
     reference: ToolState | None,
     candidate: ToolState | None,
     hub_base_mva: float | None = None,
+    check_class: str | None = None,
 ) -> Any:
-    """Run the branch-flow and Y-bus checks for one route and store the certificate on ``result.checks``."""
+    """Run the branch-flow and Y-bus checks for one route and store the certificate on ``result.checks``.
+
+    route_class selects the existing dS/dV tolerances; check_class (default:
+    route_class) selects the branch-flow and Y-bus tolerances. They differ where
+    a route is judged on the generic dS/dV bounds but one of its tools has a
+    coarser convergence tolerance (OpenDSS import routes).
+    """
     if result is None:
         return result
     reference = reference or unavailable("reference", "no reference-side state for this route")
@@ -199,11 +206,11 @@ def attach(
         route_class=route_class,
     )
     try:
-        outcomes += run_new_checks(reference, candidate, route_class)
+        outcomes += run_new_checks(reference, candidate, check_class or route_class)
     except Exception as exc:  # noqa: BLE001
         reason = f"check evaluation failed: {type(exc).__name__}: {exc}"[:400]
-        outcomes += [CheckOutcome("dS_br", None, None, NA, reason), CheckOutcome("dY", None, None, NA, reason)]
-    fields = certificate_fields(outcomes, route_class)
+        outcomes += [CheckOutcome(name, None, None, NA, reason) for name in ("dS_br", "dY", "dY_shunt")]
+    fields = certificate_fields(outcomes, route_class, check_class)
     fields["schema"] = CHECKS_SCHEMA_VERSION
     fields["reference_side"] = reference.source
     fields["candidate_side"] = candidate.source

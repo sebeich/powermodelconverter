@@ -164,7 +164,7 @@ def test_admittance_check_reports_missing_side_structure_and_no_common_node():
 def test_run_new_checks_gate_and_certificate_fields():
     y = matrix_state("a", [[1]], ["x"])
     outcomes = cert.run_new_checks(y, y, "balanced")
-    assert [o.name for o in outcomes] == ["dS_br", "dY"]
+    assert [o.name for o in outcomes] == ["dS_br", "dY", "dY_shunt"]
     failing = [cert.CheckOutcome("dS", 1.0, 0.5, cert.FAIL), cert.CheckOutcome("dV", 0.0, 1.0, cert.PASS),
                cert.CheckOutcome("dY", None, None, cert.NA, "r"), cert.CheckOutcome("other", 9.0, 1.0, cert.FAIL)]
     decision = cert.gate(failing)
@@ -173,7 +173,8 @@ def test_run_new_checks_gate_and_certificate_fields():
     assert decision["not_applicable_checks"] == ["dY"]
     assert cert.gate([cert.CheckOutcome("dS", 0.0, 1.0, cert.PASS)])["passed"] is True
     fields = cert.certificate_fields(failing, "balanced")
-    assert fields["route_class"] == "balanced"
+    assert fields["route_class"] == "balanced" and fields["check_class"] == "balanced"
+    assert cert.certificate_fields(failing, "balanced", "opendss_balanced")["check_class"] == "opendss_balanced"
     assert set(fields["checks"]) == {"dS", "dV", "dY", "other"}
     assert fields["checks"]["dS"]["ratio"] == 2.0
 
@@ -343,3 +344,14 @@ def test_admittance_check_uses_the_sequence_frame_for_phase_matrices():
                                     _phase_state("b", 0.5 - 1j, 2 - 8j, 2 - 8j), "unbalanced_pmd")
     assert outcome.details["comparison_frame"] == "sequence"
     assert outcome.value < 1e-12 and outcome.details["dY_zero_rel"] > 0.1
+
+
+def test_admittance_checks_report_entries_and_shunts_together():
+    y = matrix_state("a", [[2, -1], [-1, 2]], ["x", "y"])
+    shunted = matrix_state("b", [[2.1, -1], [-1, 2]], ["x", "y"])
+    dy, dy_shunt = cert.admittance_checks(y, shunted, "balanced")
+    assert (dy.name, dy_shunt.name) == ("dY", "dY_shunt")
+    assert dy_shunt.value == pytest.approx(0.1 / 1.0) and dy_shunt.details["dY_shunt_argmax"] == "x"
+    missing = cert.admittance_checks(y, ToolState("c"), "balanced")
+    assert [o.status for o in missing] == [cert.NA, cert.NA]
+    assert cert.admittance_check(y, shunted, "balanced").name == "dY"

@@ -1816,19 +1816,20 @@ def render_checks_table(records: list[RouteRecord]) -> list[str]:
         "dS_br: max per-terminal branch-flow deviation (MVA). dY: max relative deviation of the Kron-reduced Y-bus. "
         "`n/a` is shown with its reason and is never counted as a pass. A tolerance of `None` means not calibrated yet.",
         "",
-        "| Source | Export | Case | dS_br (MVA) | dS_br status | branch points | dY_rel | dY status | n_struct | dY_shunt_rel |",
-        "| --- | --- | --- | ---: | --- | ---: | ---: | --- | ---: | ---: |",
+        "| Source | Export | Case | dS_br (MVA) | dS_br status | branch points | dY_rel | dY status | n_struct | dY_shunt_rel | dY_shunt status |",
+        "| --- | --- | --- | ---: | --- | ---: | ---: | --- | ---: | ---: | --- |",
     ]
     for record in records:
         checks = (record.checks or {}).get("checks") or {}
         sbr_value, sbr_status = check_cell(record, "dS_br")
         y_value, y_status = check_cell(record, "dY")
+        shunt_value, shunt_status = check_cell(record, "dY_shunt")
         sbr_details = (checks.get("dS_br") or {}).get("details") or {}
         y_details = (checks.get("dY") or {}).get("details") or {}
         lines.append(
             f"| {record.source_tool} | {record.export_tool} | {record.case_id} | {sbr_value} | {sbr_status} | "
             f"{sbr_details.get('n_branch_points', '-')} | {y_value} | {y_status} | "
-            f"{y_details.get('n_struct', '-')} | {format_metric(y_details.get('dY_shunt_rel'))} |"
+            f"{y_details.get('n_struct', '-')} | {shunt_value} | {shunt_status} |"
         )
     return lines
 
