@@ -24,12 +24,12 @@ using PowerModels
 
 const SOLVED = ("LOCALLY_SOLVED", "SOLVED", "ALMOST_LOCALLY_SOLVED", "ALMOST_SOLVED")
 
-function main()
-    if length(ARGS) < 2
+function run_case(args::Vector{String}=ARGS)
+    if length(args) < 2
         error("Usage: run_powermodels_opf.jl <powermodels_json> <dc_opf|ac_opf> " *
               "[--vbounds <vmin> <vmax>] [--loss-slack-capacity <mw>]")
     end
-    case_path, problem = ARGS[1], ARGS[2]
+    case_path, problem = args[1], args[2]
 
     # The loss slack is named by the caller rather than guessed at from the data:
     # a capacity threshold picked here would misfire on any model that legitimately
@@ -37,15 +37,15 @@ function main()
     vbounds = nothing
     loss_slack_capacity = nothing
     argi = 3
-    while argi <= length(ARGS)
-        if ARGS[argi] == "--vbounds"
-            vbounds = [parse(Float64, ARGS[argi + 1]), parse(Float64, ARGS[argi + 2])]
+    while argi <= length(args)
+        if args[argi] == "--vbounds"
+            vbounds = [parse(Float64, args[argi + 1]), parse(Float64, args[argi + 2])]
             argi += 3
-        elseif ARGS[argi] == "--loss-slack-capacity"
-            loss_slack_capacity = parse(Float64, ARGS[argi + 1])
+        elseif args[argi] == "--loss-slack-capacity"
+            loss_slack_capacity = parse(Float64, args[argi + 1])
             argi += 2
         else
-            error("Unknown argument '$(ARGS[argi])'")
+            error("Unknown argument '$(args[argi])'")
         end
     end
 
@@ -121,7 +121,13 @@ function main()
             end
         end
     end
-    print(JSON3.write(payload))
+    return payload
 end
 
-main()
+main() = print(JSON3.write(run_case(ARGS)))
+
+# Run as a script (julia run_x.jl ...); when included by the persistent server
+# (powermodelconverter/julia_server.jl) only `run_case` is defined and called.
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end

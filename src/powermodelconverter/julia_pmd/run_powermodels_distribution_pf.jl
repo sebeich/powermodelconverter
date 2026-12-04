@@ -18,12 +18,12 @@ function build_node_results(solution)
     return node_results
 end
 
-function main()
-    if length(ARGS) != 1
+function run_case(args::Vector{String}=ARGS)
+    if length(args) != 1
         error("Usage: run_powermodels_distribution_pf.jl <distribution_input_path>")
     end
 
-    case_path = ARGS[1]
+    case_path = args[1]
     result_si = PowerModelsDistribution.solve_mc_pf(
         case_path,
         PowerModelsDistribution.ACPUPowerModel,
@@ -58,13 +58,13 @@ function main()
         admittance = Dict("error" => sprint(showerror, err))
     end
 
-    print(JSON3.write(Dict(
+    return Dict(
         "slack_p_mw" => slack_p_kw / 1000.0,
         "slack_q_mvar" => slack_q_kvar / 1000.0,
         "node_results" => build_node_results(result_pu["solution"]),
         "branch_flows" => branch_flows,
         "admittance" => admittance,
-    )))
+    )
 end
 
 # Branch-flow check: per-conductor power into each line, switch and transformer
@@ -144,4 +144,10 @@ function build_admittance(case_path)
     )
 end
 
-main()
+main() = print(JSON3.write(run_case(ARGS)))
+
+# Run as a script (julia run_x.jl ...); when included by the persistent server
+# (powermodelconverter/julia_server.jl) only `run_case` is defined and called.
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end

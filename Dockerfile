@@ -62,6 +62,15 @@ RUN bash scripts/bootstrap_julia_env.sh \
          JULIA_PROJECT="$p" julia -e 'using Pkg; Pkg.status(mode=Pkg.PKGMODE_MANIFEST)' ; \
        done >> /opt/pmc-env.lock 2>&1
 
+# Run-time accelerators, in their own layer so the layers above stay cached:
+# numba (pandapower's compiled Newton-Raphson) and pytest-xdist (parallel tests).
+# numpy is pinned in the constraints so that adding them changes nothing else.
+COPY docker/constraints-speed.txt /opt/powermodelconverter/docker/constraints-speed.txt
+RUN uv pip install --system --exclude-newer "${PMC_EXCLUDE_NEWER}" \
+        -c docker/constraints-pinned.txt -c docker/constraints-speed.txt numba pytest-xdist \
+    && echo "# accelerators" >> /opt/pmc-env.lock \
+    && uv pip freeze --system | grep -iE "^(numba|llvmlite|pytest-xdist|execnet|numpy)==" >> /opt/pmc-env.lock
+
 COPY docker/entrypoint.sh /usr/local/bin/powermodelconverter-entrypoint
 RUN chmod +x /usr/local/bin/powermodelconverter-entrypoint
 

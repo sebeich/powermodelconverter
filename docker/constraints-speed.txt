@@ -1,0 +1,2 @@
+# Keep the scientific stack unchanged when the accelerators are added.
+numpy==2.4.6

@@ -41,15 +41,21 @@ services:
   # Experiments: `docker compose run --rm experiments --experiment inventory`.
   # scripts/run_experiment.sh does the same and also passes the local image id.
   experiments:
-    image: pmc:pinned
+    image: pmc:pinned-fast
     working_dir: /workspace
     volumes:
       - .:/workspace
     environment:
       JULIA_DEPOT_PATH: /opt/powermodelconverter/.julia_depot
       MPLCONFIGDIR: /tmp/matplotlib
-      PMC_IMAGE_TAG: pmc:pinned
+      PMC_IMAGE_TAG: pmc:pinned-fast
       PMC_IMAGE_ID: ${PMC_IMAGE_ID:-}
+      PMC_JULIA_SERVER: "1"
+      PMC_WORKERS: ${PMC_WORKERS:-48}
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMBA_NUM_THREADS: "1"
     entrypoint:
       - /usr/bin/tini
       - --
