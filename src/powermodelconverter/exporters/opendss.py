@@ -111,7 +111,10 @@ class OpenDSSExportAdapter:
             name = self._sanitize_name(self._row_name(row, "Load", idx))
             lines.append(
                 f"New Load.{name} bus1={bus_name}.1.2.3 phases=3 conn=wye model=1 "
-                f"kv={float(bus.vn_kv):.12g} kW={float(row.p_mw) * 1000.0:.12g} kvar={float(row.q_mvar) * 1000.0:.12g}"
+                f"kv={float(bus.vn_kv):.12g} kW={float(row.p_mw) * 1000.0:.12g} kvar={float(row.q_mvar) * 1000.0:.12g} "
+                # Constant power over the whole range, as in pandapower: OpenDSS
+                # otherwise switches the load to constant impedance below 0.95 p.u.
+                "Vminpu=0.5 Vmaxpu=1.5"
             )
 
         for idx, row in net.asymmetric_load.iterrows():
@@ -128,7 +131,8 @@ class OpenDSSExportAdapter:
                 name = self._sanitize_name(f"{self._row_name(row, 'Load', idx)}_{phase.upper()}")
                 lines.append(
                     f"New Load.{name} bus1={bus_name}.{phase_idx} phases=1 conn={load_type} model=1 "
-                    f"kv={kv:.12g} kW={p_mw * 1000.0:.12g} kvar={q_mvar * 1000.0:.12g}"
+                    f"kv={kv:.12g} kW={p_mw * 1000.0:.12g} kvar={q_mvar * 1000.0:.12g} "
+                    "Vminpu=0.5 Vmaxpu=1.5"
                 )
 
         lines.extend(shunt_dss_lines(net, self._bus_name, self._sanitize_name))

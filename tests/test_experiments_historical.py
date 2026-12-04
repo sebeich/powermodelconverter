@@ -134,3 +134,17 @@ def test_controls_reproduce_the_defect_and_its_fix(tmp_path, make, metric, defec
     assert rows["defective"].error is None and rows["fixed"].error is None, (rows["defective"].error, rows["fixed"].error)
     assert rows["defective"].values[metric] > defective_min
     assert rows["fixed"].values[metric] < fixed_max
+
+
+def test_divergence_counts_as_detection(tmp_path):
+    class LoadflowNotConverged(Exception):
+        pass
+
+    def diverges(workdir):
+        raise LoadflowNotConverged("Power Flow nr did not converge after 10 iterations!")
+
+    rows = historical.run_control(historical.Control("D", "d", "r", "c", "rev", {"defective": diverges}), tmp_path,
+                                  available=lambda tool: True)
+    assert rows[0].values["detected_by"] == "divergence" and "did not converge" in rows[0].error
+    assert historical.is_divergence(RuntimeError("PowerModels AC power flow did not converge: INFEASIBLE"))
+    assert not historical.is_divergence(KeyError("bus"))

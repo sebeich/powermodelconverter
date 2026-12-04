@@ -129,8 +129,19 @@ def run_control(control: Control, workdir: Path, available: Callable[[str], bool
             except Exception as exc:  # noqa: BLE001 - a control that fails is recorded, not dropped
                 frame = traceback.extract_tb(exc.__traceback__)[-1]
                 row.error = f"{type(exc).__name__}: {exc} (at {Path(frame.filename).name}:{frame.lineno})"[:500]
+                if is_divergence(exc):
+                    # The converted model has no power-flow solution where the source
+                    # has one: detected, by divergence (no residual to report).
+                    row.values = {"existing_passed": False, "status": "diverged", "gate_passed": False,
+                                  "detected_by": "divergence"}
         rows.append(row)
     return rows
+
+
+def is_divergence(exc: BaseException) -> bool:
+    """A power-flow non-convergence (as opposed to a harness or data error)."""
+    text = f"{type(exc).__name__} {exc}".lower()
+    return "notconverged" in text or "did not converge" in text or "not converge" in text
 
 
 def tool_available(tool: str) -> bool:

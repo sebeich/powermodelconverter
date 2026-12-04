@@ -20,9 +20,11 @@ through them, so a 3W transformer and its star expansion get the same keys.
 Terminals sitting on an auxiliary node are not compared (they have no partner).
 
 Within a group of parallel branches with the same key, branches are paired by
-name when both sides carry the same set of names, by the sorted names when both
-sides are named differently, and by order of appearance when one side has no
-names (the exporters keep pandapower's element order). A terminal without a
+name when both sides carry the same set of unique names, by the sorted names when
+both sides are named differently, and by order of appearance when one side has no
+names (the exporters keep pandapower's element order). Where names are not
+unique (two parallel lines with the same name), the branches are paired by the
+smallest total flow difference: neither side distinguishes them. A terminal without a
 partner on the other side fails the check, as an empty bus key does for dV.
 """
 
@@ -125,6 +127,24 @@ def _group(flow_set: BranchFlowSet, named: set[str]) -> dict[Key, list[list[Bran
     return grouped
 
 
+def _closest_pairing(reference: list[BranchTerminalFlow], candidate: list[BranchTerminalFlow]):
+    """Pairs with the smallest total |S - S*| (exhaustive up to 7 branches, greedy beyond)."""
+    import itertools
+
+    n = len(reference)
+    if n <= 7:
+        best = min(itertools.permutations(range(n)),
+                   key=lambda perm: sum(abs(candidate[j].s_mva - reference[i].s_mva) for i, j in enumerate(perm)))
+        return [(reference[i], candidate[j]) for i, j in enumerate(best)]
+    remaining = list(range(n))
+    pairs = []
+    for flow in reference:
+        j = min(remaining, key=lambda k: abs(candidate[k].s_mva - flow.s_mva))
+        remaining.remove(j)
+        pairs.append((flow, candidate[j]))
+    return pairs
+
+
 def _pair(reference: list[list[BranchTerminalFlow]], candidate: list[list[BranchTerminalFlow]]):
     ref_flows = [group[0] for group in reference]
     cand_flows = [group[0] for group in candidate]
@@ -138,6 +158,13 @@ def _pair(reference: list[list[BranchTerminalFlow]], candidate: list[list[Branch
     ):
         by_name = {flow.name: flow for flow in cand_flows}
         return [(flow, by_name[flow.name]) for flow in ref_flows], [], []
+    ambiguous = (len(set(ref_names)) < len(ref_names) or len(set(cand_names)) < len(cand_names))
+    if ambiguous and len(ref_flows) == len(cand_flows):
+        # Parallel branches that names cannot tell apart (duplicate names, e.g.
+        # two lines both called "89-92"): neither side identifies them, and a
+        # re-import may list them in another order. Pair them so that the total
+        # flow difference is smallest.
+        return _closest_pairing(ref_flows, cand_flows), [], []
     if all(ref_names) and all(cand_names):
         # Both sides named, but differently (a tool renamed the branches):
         # pair in the order of the sorted names.

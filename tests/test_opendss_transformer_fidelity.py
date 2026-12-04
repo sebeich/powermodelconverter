@@ -196,3 +196,22 @@ def test_shunt_lines_skip_out_of_service_and_use_the_step():
     lines = shunt_dss_lines(net, lambda name, idx: str(name), lambda s: s)
     assert lines == ["New Capacitor.shunt_CAP_q phases=3 bus1=B kv=20 kvar=3000",
                      "New Reactor.shunt_CAP_p phases=3 bus1=B R=10000 X=0"]
+
+
+def test_loads_stay_constant_power_at_low_voltage(tmp_path):
+    """OpenDSS turns a model=1 load into constant impedance below Vminpu (default 0.95); pandapower does not."""
+    import pandapower as pp
+
+    from powermodelconverter.validation.engine import ValidationService
+
+    net = pp.create_empty_network(sn_mva=1.0, f_hz=50.0)
+    a, b = pp.create_bus(net, 0.4, name="A"), pp.create_bus(net, 0.4, name="B")
+    pp.create_ext_grid(net, a)
+    pp.create_line_from_parameters(net, a, b, 0.3, 0.2, 0.08, 0.0, 0.6, name="L")
+    pp.create_load(net, b, p_mw=0.3, q_mvar=0.1)  # far end well below 0.95 p.u.
+    case = CanonicalCase.from_pandapower(case_id="low", source_format="pandapower", net=net)
+    path = OpenDSSExportAdapter().export_case(case, tmp_path / "low.dss")
+    assert "Vminpu=0.5 Vmaxpu=1.5" in Path(path).read_text()
+    result = ValidationService(attach_diagnostics=False).validate_pandapower_case_against_opendss(
+        case, OpenDSSImportAdapter().solve_source_case(path))
+    assert result.max_voltage_delta_pu < 1e-3 and result.slack_delta_mva < 1e-3

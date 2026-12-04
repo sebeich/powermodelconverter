@@ -393,3 +393,24 @@ def test_new_check_tolerances_are_the_calibrated_values():
     assert t["unbalanced_pmd"] == {"tau_Sbr": 5e-2, "tau_Yrel": 5e-10, "tau_Yshunt": 2e-8}
     assert t["opendss_balanced"] == {"tau_Sbr": 5e-4, "tau_Yrel": 1e-10, "tau_Yshunt": 2e-9}
     assert t["opendss_unbalanced"] == {"tau_Sbr": 5e-2, "tau_Yrel": 1e-10, "tau_Yshunt": 5e-9}
+
+
+def test_parallel_branches_with_duplicate_names_pair_by_closest_flow():
+    ref = flows(flow("89-92", ("a", "b"), "a", 200 + 5j), flow("89-92", ("a", "b"), "a", 60 + 6j))
+    cand = flows(flow("89-92", ("a", "b"), "a", 60 + 6j), flow("89-92", ("a", "b"), "a", 200 + 5j))
+    assert compare_branch_flows(ref, cand).dS_br == 0.0
+    shifted = flows(flow("89-92", ("a", "b"), "a", 61 + 6j), flow("89-92", ("a", "b"), "a", 199 + 5j))
+    assert compare_branch_flows(ref, shifted).dS_br == pytest.approx(1.0)
+    # unique names still pair by name, so a swap between named parallel branches stays visible
+    named_ref = flows(flow("p", ("a", "b"), "a", 200j), flow("q", ("a", "b"), "a", 60j))
+    named_swap = flows(flow("p", ("a", "b"), "a", 60j), flow("q", ("a", "b"), "a", 200j))
+    assert compare_branch_flows(named_ref, named_swap).dS_br == pytest.approx(140.0)
+
+
+def test_closest_pairing_greedy_beyond_seven():
+    from powermodelconverter.checks.branch_flow import _closest_pairing
+
+    ref = [flow("x", ("a", "b"), "a", complex(i)) for i in range(9)]
+    cand = [flow("x", ("a", "b"), "a", complex(8 - i)) for i in range(9)]
+    pairs = _closest_pairing(ref, cand)
+    assert all(r.s_mva == c.s_mva for r, c in pairs)
