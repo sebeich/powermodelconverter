@@ -248,3 +248,32 @@ def test_extra_cases_from_json(tmp_path):
     pp.to_json(mesh(), str(path))
     extra = cases.extra_cases([path])[0]
     assert extra.unbalanced and extra.max_single == 200 and len(extra.build().bus) == 5
+
+
+# --------------------------------------------------------------------------- Mode R
+
+
+def test_mode_r_selection_and_confusion():
+    from experiments.fault_injection.campaign import run_mode_r as mr
+
+    selected = mr.select_mutants(mesh(), "mesh", False)
+    classes = {d.class_id for d, _ in selected}
+    assert classes <= set(mr.CLASSES) and "D02" in classes and "D19" not in classes
+    assert all(m.scope == "G" for _, m in selected)
+    assert {m.magnitude for d, m in selected if d.class_id == "D02"} == set(mr.MAGNITUDES)
+    rows = [{"route": "r", "equivalent": False, "detected_H": True, "detected_R": True},
+            {"route": "r", "equivalent": False, "detected_H": True, "detected_R": False},
+            {"route": "r", "equivalent": True, "detected_H": None, "detected_R": True}]
+    table = mr.confusion(rows)
+    assert table == [{"route": "r", "n_effective": 2, "H1_R1": 1, "H1_R0": 1, "H0_R1": 0, "H0_R0": 0,
+                      "agreement": 0.5, "disagreement": 0.5}]
+
+
+def test_mode_r_task_on_a_pypsa_route():
+    from experiments.fault_injection.campaign import run_mode_r as mr
+
+    rows = mr.run_task(("pandapower->pypsa", "case9"))
+    assert rows and all(r.get("route") == "pandapower->pypsa" for r in rows)
+    effective = [r for r in rows if r.get("equivalent") is False]
+    assert effective and all(r["detected_R"] in (True, False) for r in effective)
+    assert not rows[0]["baseline_gate_failed"]

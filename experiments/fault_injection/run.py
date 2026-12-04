@@ -148,6 +148,18 @@ def main(argv: list[str] | None = None, *, results_dir: Path = RESULTS_DIR) -> i
         _stamp(out_dir, "tolerance-study", {"arguments": rest})
         return status
 
+    if args.experiment == "campaign-adapters":
+        problem = freeze_problem()
+        if problem:
+            print(f"campaign refused: {problem}", file=sys.stderr)
+            return 3
+        from experiments.fault_injection.campaign.run_mode_r import main as mode_r
+
+        out_dir = results_dir / "campaign_adapters"
+        status = mode_r(["--out", str(out_dir), *rest])
+        _stamp(out_dir, "campaign-adapters", {"arguments": rest})
+        return status
+
     print(f"experiment {args.experiment} ({EXPERIMENTS[args.experiment]}) is not implemented yet", file=sys.stderr)
     return 2
 
