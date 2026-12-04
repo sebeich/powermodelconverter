@@ -92,7 +92,8 @@ def admittance_check(reference: ToolState, candidate: ToolState, route_class: st
             reason = side.na_reasons.get("admittance", f"{side.source}: admittance matrix not extracted")
             return CheckOutcome("dY", None, tol, NA, reason)
     try:
-        comparison = compare_admittance(reference.admittance, candidate.admittance)
+        sequence = reference.admittance.frame == "phase" and candidate.admittance.frame == "phase"
+        comparison = compare_admittance(reference.admittance, candidate.admittance, sequence=sequence)
     except KronReductionError as exc:
         return CheckOutcome("dY", None, tol, NA, f"Kron reduction not possible: {exc}")
     details = {

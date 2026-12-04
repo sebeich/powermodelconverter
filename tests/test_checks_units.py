@@ -279,3 +279,67 @@ def test_compare_branch_flows_relative_metric_and_loss_difference():
     assert result.n_branch_points == 2
     assert result.argmax["terminal_bus"] == "x"
     assert result.as_dict()["n_unmatched_reference"] == 0
+
+
+# --------------------------------------------------------------------------- sequence-domain comparison
+
+
+def _phase_matrix(y0, y1, y2):
+    """Two buses joined by a branch with sequence admittances (y0, y1, y2), in the phase frame."""
+    from powermodelconverter.checks.admittance import _A, _A_INV
+
+    branch = _A @ np.diag([y0, y1, y2]) @ _A_INV
+    return np.block([[branch, -branch], [-branch, branch]])
+
+
+PHASE_NODES = ["p.a", "p.b", "p.c", "q.a", "q.b", "q.c"]
+
+
+def _phase_state(source, y0, y1, y2):
+    y = NamedAdmittance(sp.csc_matrix(_phase_matrix(y0, y1, y2)), PHASE_NODES, "phase", source)
+    return ToolState(source, admittance=y)
+
+
+def test_three_phase_bus_detection():
+    from powermodelconverter.checks.admittance import _three_phase_buses
+
+    assert _three_phase_buses(PHASE_NODES) == ["p", "q"]
+    assert _three_phase_buses(["p.a", "p.b"]) is None
+    assert _three_phase_buses(["p.a", "p.b", "p.c", "p.n4"]) is None
+    assert _three_phase_buses(["plain"]) is None
+
+
+def test_to_sequence_recovers_the_sequence_admittances():
+    from powermodelconverter.checks.admittance import _to_sequence
+
+    y012 = _to_sequence(_phase_matrix(1 - 3j, 2 - 8j, 2 - 8j), ["p", "q"], PHASE_NODES)
+    assert np.allclose(np.diag(y012)[:3], [1 - 3j, 2 - 8j, 2 - 8j])
+    assert np.allclose(y012[:3, :3] - np.diag(np.diag(y012[:3, :3])), 0)
+
+
+def test_sequence_comparison_separates_zero_sequence_differences():
+    reference = _phase_state("a", 1 - 3j, 2 - 8j, 2 - 8j).admittance
+    zero_only = _phase_state("b", 0.5 - 1j, 2 - 8j, 2 - 8j).admittance
+    result = compare_admittance(reference, zero_only, sequence=True)
+    assert result.comparison_frame == "sequence"
+    assert result.dY_rel < 1e-12 and result.n_struct == 0
+    assert result.dY_zero_rel == pytest.approx(abs(0.5 - 1j - (1 - 3j)) / abs(1 - 3j))
+    assert result.dY_phase_rel > 0.1
+    positive = _phase_state("c", 1 - 3j, 2.2 - 8j, 2.2 - 8j).admittance
+    result = compare_admittance(reference, positive, sequence=True)
+    assert result.dY_rel == pytest.approx(abs(0.2) / abs(2 - 8j))
+    assert compare_admittance(reference, zero_only).comparison_frame == "nodes"
+
+
+def test_sequence_comparison_falls_back_without_complete_buses():
+    reduced = NamedAdmittance(sp.csc_matrix(np.array([[2, -1], [-1, 2]], dtype=complex)), ["p.a", "q.a"], "phase", "x")
+    result = compare_admittance(reduced, reduced, sequence=True)
+    assert result.comparison_frame == "nodes" and "not possible" in result.frame_note
+    assert result.dY_phase_rel == result.dY_rel == 0.0
+
+
+def test_admittance_check_uses_the_sequence_frame_for_phase_matrices():
+    outcome = cert.admittance_check(_phase_state("a", 1 - 3j, 2 - 8j, 2 - 8j),
+                                    _phase_state("b", 0.5 - 1j, 2 - 8j, 2 - 8j), "unbalanced_pmd")
+    assert outcome.details["comparison_frame"] == "sequence"
+    assert outcome.value < 1e-12 and outcome.details["dY_zero_rel"] > 0.1
