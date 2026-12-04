@@ -42,6 +42,31 @@ EXPERIMENTS = {
 }
 
 
+FREEZE_TAG = "tolerances-frozen"
+TOLERANCE_FILE = "src/powermodelconverter/validation/tolerances.py"
+
+
+def freeze_problem(repo: Path = REPO_ROOT) -> str | None:
+    """Why the campaign may not run yet, or None.
+
+    Tolerances are fixed on the unmutated inventory and tagged before any
+    mutation result exists; they may not change afterwards.
+    """
+    import subprocess
+
+    git = ["git", "-c", f"safe.directory={repo}", "-C", str(repo)]
+    tags = subprocess.run(git + ["tag", "--list", FREEZE_TAG], capture_output=True, text=True).stdout.split()
+    if FREEZE_TAG not in tags:
+        return f"git tag {FREEZE_TAG} does not exist: calibrate and freeze the tolerances first"
+    if subprocess.run(git + ["merge-base", "--is-ancestor", FREEZE_TAG, "HEAD"]).returncode != 0:
+        return f"HEAD does not contain {FREEZE_TAG}"
+    changed = subprocess.run(git + ["diff", "--name-only", FREEZE_TAG, "--", TOLERANCE_FILE],
+                             capture_output=True, text=True).stdout.strip()
+    if changed:
+        return f"{TOLERANCE_FILE} changed since {FREEZE_TAG}"
+    return None
+
+
 def _stamp(out_dir: Path, experiment: str, extra: dict[str, Any]) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "provenance.json"
@@ -89,6 +114,21 @@ def main(argv: list[str] | None = None, *, results_dir: Path = RESULTS_DIR) -> i
         out_dir = results_dir / "historical"
         status = historical(["--out", str(out_dir), *rest])
         _stamp(out_dir, "historical", {"arguments": rest})
+        return status
+
+    if args.experiment == "campaign":
+        problem = freeze_problem()
+        if problem:
+            print(f"campaign refused: {problem}", file=sys.stderr)
+            return 3
+        from experiments.fault_injection.campaign.evaluate import main as evaluate
+        from experiments.fault_injection.campaign.run_campaign import main as campaign
+
+        out_dir = results_dir / "campaign"
+        status = campaign(["--out", str(out_dir), *rest])
+        if status == 0:
+            status = evaluate(["--mutants", str(out_dir / "mutants.csv"), "--out", str(out_dir)])
+        _stamp(out_dir, "campaign", {"arguments": rest})
         return status
 
     print(f"experiment {args.experiment} ({EXPERIMENTS[args.experiment]}) is not implemented yet", file=sys.stderr)

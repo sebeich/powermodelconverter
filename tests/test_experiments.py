@@ -297,3 +297,31 @@ def test_runner_historical(tmp_path, monkeypatch):
     assert run.main(["--experiment", "historical", "--only", "H5"], results_dir=tmp_path) == 0
     assert calls == [["--out", str(tmp_path / "historical"), "--only", "H5"]]
     assert json.loads((tmp_path / "historical" / "provenance.json").read_text())["experiment"] == "historical"
+
+
+def test_campaign_requires_frozen_tolerances(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(run, "freeze_problem", lambda repo=run.REPO_ROOT: "no tag")
+    assert run.main(["--experiment", "campaign"], results_dir=tmp_path) == 3
+    assert "campaign refused: no tag" in capsys.readouterr().err
+
+
+def test_freeze_problem_on_a_scratch_repository(tmp_path):
+    import subprocess
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
+
+    git("init", "-q")
+    git("config", "user.email", "t@example.invalid")
+    git("config", "user.name", "t")
+    tolerance = tmp_path / run.TOLERANCE_FILE
+    tolerance.parent.mkdir(parents=True)
+    tolerance.write_text("A = 1\n")
+    git("add", "-A")
+    git("commit", "-qm", "x")
+    assert "does not exist" in run.freeze_problem(tmp_path)
+    git("tag", run.FREEZE_TAG)
+    assert run.freeze_problem(tmp_path) is None
+    tolerance.write_text("A = 2\n")
+    git("commit", "-qam", "retune")
+    assert "changed since" in run.freeze_problem(tmp_path)
