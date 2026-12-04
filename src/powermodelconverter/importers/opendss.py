@@ -19,6 +19,13 @@ from powermodelconverter.core.exceptions import ConversionError
 from powermodelconverter.core.model import CanonicalCase
 
 
+def _significant(value: float, digits: int = 12) -> float:
+    """``value`` rounded to ``digits`` significant digits (0 stays 0)."""
+    if value == 0.0 or not math.isfinite(value):
+        return value
+    return round(value, digits - 1 - int(math.floor(math.log10(abs(value)))))
+
+
 _LENGTH_FACTORS_TO_KM = {
     0: 1.0,
     1: 1.609344,
@@ -308,7 +315,12 @@ class OpenDSSImportAdapter(ImportAdapter):
         c = np.asarray(dss.Lines.CMatrix(), dtype=float)
         z1, z0 = self._sequence_from_phase_matrix(z.reshape(n, n))
         c1, c0 = self._sequence_from_phase_matrix(c.reshape(n, n))
-        return (z1, z0), (c1.real, c0.real)
+        # A DSS file carries at most ~12 significant digits; rounding removes the
+        # round-off of the matrix arithmetic, so a line given by r1/x1/c1 imports
+        # with exactly those values.
+        return ((complex(_significant(z1.real), _significant(z1.imag)),
+                 complex(_significant(z0.real), _significant(z0.imag))),
+                (_significant(c1.real), _significant(c0.real)))
 
     def _is_switch_like_line(self, name: str, r_ohm: float, x_ohm: float, c_nf: float) -> bool:
         if name.lower().startswith("sw"):

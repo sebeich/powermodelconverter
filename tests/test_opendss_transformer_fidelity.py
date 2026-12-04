@@ -372,3 +372,23 @@ def test_single_phase_wye_regulators_aggregate_to_the_line_to_line_rating():
     assert float(regulator.vn_lv_kv) == pytest.approx(2.4 * 3 ** 0.5, rel=1e-9)
     bus650 = net.bus[net.bus.name.astype(str).str.lower() == "650"].iloc[0]
     assert float(bus650.vn_kv) == pytest.approx(4.16, rel=1e-3)
+
+
+def test_sequence_defined_lines_import_exactly(tmp_path):
+    """OpenDSS stores r1/x1/c1 lines as matrices; the import gives the given values back bit for bit."""
+    (tmp_path / "s.dss").write_text(
+        "Clear\nSet DefaultBaseFrequency=50\nNew Circuit.s basekv=0.4 pu=1 phases=3 bus1=A\n"
+        "New Line.L1 phases=3 bus1=A bus2=B r1=0.642 x1=0.083 r0=2.568 x0=0.332 c1=210 c0=105 length=0.3 units=km\n"
+        "New Load.LD bus1=B phases=3 kv=0.4 kW=20 kvar=5 model=1\nSet Voltagebases=[0.4]\nCalcVoltageBases\nSolve\n")
+    line = OpenDSSImportAdapter().import_case(tmp_path / "s.dss").net.line.iloc[0]
+    assert (float(line.r_ohm_per_km), float(line.x_ohm_per_km)) == (0.642, 0.083)
+    assert (float(line.r0_ohm_per_km), float(line.x0_ohm_per_km)) == (2.568, 0.332)
+    assert (float(line.c_nf_per_km), float(line.c0_nf_per_km)) == (210.0, 105.0)
+
+
+def test_significant_rounding():
+    from powermodelconverter.importers.opendss import _significant
+
+    assert _significant(0.6420000000000001) == 0.642
+    assert _significant(-1.2345678901234e-7) == -1.23456789012e-7
+    assert _significant(0.0) == 0.0
