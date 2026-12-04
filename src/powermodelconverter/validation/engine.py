@@ -53,6 +53,24 @@ def compare_voltages(source_v: dict[str, complex], target_v: dict[str, complex],
     )
 
 
+def _reference_rotation(reference: dict[str, complex], candidate: dict[str, complex],
+                        slack_keys: list[str]) -> complex:
+    """Unit phasor that rotates the candidate's angle reference onto the reference's.
+
+    PyPSA always solves its slack bus at 0 deg and the PowerModels export does not
+    carry the slack angle, so a source with a non-zero slack angle (case118 has
+    30 deg) comes back rotated as a whole -- a difference of convention, not of
+    physics, that would otherwise appear as |dV| = 2 sin(theta/2). The rotation
+    is taken at the slack bus; every other bus keeps its full deviation.
+    """
+    for key in slack_keys:
+        ref, cand = reference.get(key), candidate.get(key)
+        if ref is not None and cand is not None and abs(ref) > 0 and abs(cand) > 0:
+            phase = (ref / abs(ref)) / (cand / abs(cand))
+            return phase / abs(phase)
+    return 1.0 + 0j
+
+
 def _with_diagnostic(method):
     """Attach an advisory pandapower.diagnostic record to a validation result.
 
@@ -426,14 +444,16 @@ class ValidationService:
         slack_ref_p, slack_ref_q = self._extract_balanced_slack(net)
         slack_delta = math.hypot(payload["slack_p_mw"] - slack_ref_p, payload["slack_q_mvar"] - slack_ref_q)
 
+        candidates = {name: complex(v["vm_pu_real"], v["vm_pu_imag"]) for name, v in payload["bus_results"].items()}
+        slack_keys = [str(pm_bus_lookup.get(int(b), int(b) + 1)) for b in net.ext_grid.bus]
+        rotation = _reference_rotation(reference_voltages, candidates, slack_keys)
         max_voltage_delta = 0.0
         compared = 0
-        for bus_name, values in payload["bus_results"].items():
+        for bus_name, actual in candidates.items():
             reference = reference_voltages.get(bus_name)
             if reference is None:
                 continue
-            actual = complex(values["vm_pu_real"], values["vm_pu_imag"])
-            max_voltage_delta = max(max_voltage_delta, abs(actual - reference))
+            max_voltage_delta = max(max_voltage_delta, abs(actual * rotation - reference))
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0
@@ -586,16 +606,20 @@ class ValidationService:
         slack_ref_p, slack_ref_q = self._extract_balanced_slack(reference)
         slack_delta = math.hypot(pypsa_result.slack_p_mw - slack_ref_p, pypsa_result.slack_q_mvar - slack_ref_q)
 
+        hub_voltages = {}
+        for _, row in reference.res_bus.iterrows():
+            angle_rad = math.radians(float(row.va_degree))
+            hub_voltages[self._bus_key(reference, int(row.name))] = complex(
+                float(row.vm_pu) * math.cos(angle_rad), float(row.vm_pu) * math.sin(angle_rad))
+        slack_keys = [self._bus_key(reference, int(b)) for b in reference.ext_grid.bus]
+        rotation = _reference_rotation(hub_voltages, pypsa_result.voltages, slack_keys)
         max_voltage_delta = 0.0
         compared = 0
-        for _, row in reference.res_bus.iterrows():
-            bus_key = self._bus_key(reference, int(row.name))
+        for bus_key, actual in hub_voltages.items():
             candidate = pypsa_result.voltages.get(bus_key)
             if candidate is None:
                 continue
-            angle_rad = math.radians(float(row.va_degree))
-            actual = complex(float(row.vm_pu) * math.cos(angle_rad), float(row.vm_pu) * math.sin(angle_rad))
-            max_voltage_delta = max(max_voltage_delta, abs(actual - candidate))
+            max_voltage_delta = max(max_voltage_delta, abs(actual - candidate * rotation))
             compared += 1
 
         passed = slack_delta <= slack_tolerance_mva and max_voltage_delta <= voltage_tolerance_pu and compared > 0

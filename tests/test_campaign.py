@@ -263,7 +263,8 @@ def test_mode_r_selection_and_confusion():
     assert {m.magnitude for d, m in selected if d.class_id == "D02"} == set(mr.MAGNITUDES)
     rows = [{"route": "r", "equivalent": False, "detected_H": True, "detected_R": True},
             {"route": "r", "equivalent": False, "detected_H": True, "detected_R": False},
-            {"route": "r", "equivalent": True, "detected_H": None, "detected_R": True}]
+            {"route": "r", "equivalent": True, "detected_H": None, "detected_R": True},
+            {"route": "r", "equivalent": False, "detected_H": False, "detected_R": True, "baseline_gate_failed": True}]
     table = mr.confusion(rows)
     assert table == [{"route": "r", "n_effective": 2, "H1_R1": 1, "H1_R0": 1, "H0_R1": 0, "H0_R0": 0,
                       "agreement": 0.5, "disagreement": 0.5}]

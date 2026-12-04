@@ -26,7 +26,10 @@ def export_matpower(case: CanonicalCase, output_path: str | Path, **kwargs: Any)
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     net = PandapowerAdapter().run_power_flow(case)
-    export_kwargs = {"init": "results", **kwargs}
+    # pi model: MATPOWER's branch stores one symmetric charging susceptance. A T
+    # model (pandapower's default) turns magnetising or charging terms into an
+    # asymmetric pi whose asymmetry the 13-column branch matrix cannot hold.
+    export_kwargs = {"init": "results", "trafo_model": "pi", **kwargs}
     mpc = to_mpc(net, **export_kwargs)["mpc"]
     path.write_text(_serialize_matpower_case(path.stem, mpc))
     return path

@@ -42,7 +42,9 @@ ROUTES = {
     "pandapower->matpower": ("balanced", ("case9", "case14_ieee", "case118")),
     "pandapower->pypsa": ("balanced", ("case9", "case14_ieee", "case118")),
     "pandapower->opendss": ("opendss_balanced", ("core_bal_ring_4bus", "core_bal_radial_3bus", "core_bal_star_3bus")),
-    "opendss->pandapower_3ph": ("opendss_unbalanced", ("core_unb_radial_loads", "core_unb_branch_loads")),
+    # pandapower 3-ph cannot solve the transformer vector groups of the core
+    # unbalanced cases after an OpenDSS import; the native OpenDSS feeders are used.
+    "opendss->pandapower_3ph": ("opendss_unbalanced", ("native:minimal_unbalanced_3ph", "native:minimal_unbalanced_branch")),
     "pandapower_3ph->powermodelsdistribution": ("unbalanced_pmd", ("core_unb_radial_loads", "core_unb_branch_loads")),
 }
 
@@ -147,6 +149,10 @@ def _route_runner(route: str) -> Callable[[Any, Any, Path], Any]:
 
 def _reference_case(route: str, case_id: str, workdir: Path):
     """The hub model a route starts from (for the import route: the import of an OpenDSS source file)."""
+    if case_id.startswith("native:"):
+        from powermodelconverter.importers.opendss import OpenDSSImportAdapter
+
+        return OpenDSSImportAdapter().import_case(REPO_ROOT / "validation_cases/native/opendss" / f"{case_id[7:]}.dss")
     case = _case(case_id)
     net = case.build()
     canonical = _canonical(case_id, net, case.unbalanced)
@@ -219,11 +225,18 @@ def _mk(path: Path) -> Path:
 
 
 def confusion(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Per route: H vs R detection on effective mutants (all checks)."""
+    """Per route: H vs R detection on effective mutants (all checks).
+
+    Route/case pairs whose unmutated baseline already fails the gate are left
+    out (an R "detection" there says nothing about the mutant); they are listed
+    in mode_R_mutants.csv with baseline_gate_failed = True.
+    """
     out = []
     by_route: dict[str, Counter] = {}
     for row in rows:
         if row.get("equivalent") is not False or row.get("detected_R") is None or row.get("detected_H") is None:
+            continue
+        if str(row.get("baseline_gate_failed")) == "True":
             continue
         counter = by_route.setdefault(row["route"], Counter())
         counter[(bool(row["detected_H"]), bool(row["detected_R"]))] += 1

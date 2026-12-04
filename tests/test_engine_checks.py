@@ -197,3 +197,28 @@ def test_powermodelsdistribution_export_refuses_lossy_shunts(tmp_path):
     case = CanonicalCase.from_pandapower(case_id="ubl", source_format="pandapower", net=net)
     with pytest.raises(ValueError, match="active part"):
         PowerModelsDistributionAdapter().export_input(case, tmp_path / "ubl.dss", from_hub=True)
+
+
+def test_reference_rotation_aligns_only_the_angle_reference():
+    import cmath
+
+    from powermodelconverter.validation.engine import _reference_rotation
+
+    shift = cmath.exp(1j * cmath.pi / 6)
+    reference = {"s": 1.0 * shift, "a": 0.98 * cmath.exp(1j * 0.1) * shift}
+    candidate = {"s": 1.0 + 0j, "a": 0.98 * cmath.exp(1j * 0.1) + 0.01}
+    rotation = _reference_rotation(reference, candidate, ["s"])
+    assert abs(candidate["s"] * rotation - reference["s"]) < 1e-12
+    assert abs(candidate["a"] * rotation - reference["a"]) == pytest.approx(0.01)  # real deviation kept
+    assert _reference_rotation(reference, candidate, ["missing"]) == 1.0
+
+
+def test_pypsa_route_with_a_nonzero_slack_angle(service, tmp_path):
+    from powermodelconverter.importers.pypsa import PypsaAdapter
+
+    net = ring_4bus()
+    net.ext_grid.loc[0, "va_degree"] = 30.0
+    case = CanonicalCase.from_pandapower(case_id="ring30", source_format="pandapower", net=net)
+    pypsa = PypsaAdapter()
+    result = service.validate_pypsa_export(case, pypsa_path=pypsa.export_netcdf(case, tmp_path / "r.nc"))
+    assert result.max_voltage_delta_pu < 1e-8 and result.passed
