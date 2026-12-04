@@ -3,7 +3,7 @@
 MATPOWER and PowerModels carry ANGMIN/ANGMAX per branch; pandapower's MATPOWER
 reader drops them and its PowerModels writer then clamps its +/-360 deg default
 to +/-60 deg, so e.g. PGLib's +/-30 deg limits silently became +/-60 deg. pmc
-keeps them in two extra columns of the line and trafo tables and writes them
+keeps them in two extra columns of the line, trafo and impedance tables and writes them
 back on export. MATPOWER's encodings of "no limit" (both 0, or |limit| >= 360)
 are not stored.
 """
@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 
 MIN_COLUMN, MAX_COLUMN = "pmc_angmin_degree", "pmc_angmax_degree"
-TABLES = ("line", "trafo")
+TABLES = ("line", "trafo", "impedance")
 _ANGMIN, _ANGMAX = 11, 12  # MATPOWER branch columns (0-based)
 
 
@@ -72,7 +72,7 @@ def element_limits(net: Any) -> dict[tuple[str, int], tuple[float, float]]:
 
 def _ends(net: Any, table: str, idx: int) -> tuple[int, int]:
     row = net[table].loc[idx]
-    return (int(row.from_bus), int(row.to_bus)) if table == "line" else (int(row.hv_bus), int(row.lv_bus))
+    return (int(row.hv_bus), int(row.lv_bus)) if table == "trafo" else (int(row.from_bus), int(row.to_bus))
 
 
 def apply_to_powermodels(data: dict[str, Any], net: Any) -> int:

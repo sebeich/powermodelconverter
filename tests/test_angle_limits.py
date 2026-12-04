@@ -15,6 +15,7 @@ from powermodelconverter.importers.matpower import MatpowerImportAdapter
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PGLIB14 = REPO_ROOT / "validation_cases/pglib/source/pglib_opf_case14_ieee.m"
+PGLIB30 = REPO_ROOT / "validation_cases/pglib/source/pglib_opf_case30_ieee__api.m"
 CASE9 = REPO_ROOT / "validation_cases/native/matpower/case9.m"
 
 
@@ -72,3 +73,16 @@ def test_a_misplaced_limit_raises():
     data["branch"]["1"]["f_bus"], data["branch"]["1"]["t_bus"] = 3, 2  # corrupt the target branch
     with pytest.raises(ValueError, match="cannot place the angle limits"):
         angle_limits.apply_to_powermodels(data, net)
+
+
+@pytest.mark.skipif(not PGLIB30.exists(), reason="PGLib case not in the checkout")
+def test_branches_imported_as_impedances_keep_their_limits(tmp_path):
+    """case30: three equal-voltage branches with an off-nominal ratio become pandapower impedances."""
+    case = MatpowerImportAdapter().import_case(PGLIB30)
+    assert len(case.net.impedance) == 3
+    assert len(angle_limits.element_limits(case.net)) == 41
+    path = PandapowerAdapter().export_powermodels_json(case, tmp_path / "c30.json")
+    branches = json.loads(path.read_text())["branch"].values()
+    assert {round(math.degrees(b["angmax"]), 9) for b in branches} == {30.0}
+    back = MatpowerImportAdapter().import_case(MatpowerExportAdapter().export_case(case, tmp_path / "c30.m"))
+    assert len(angle_limits.element_limits(back.net)) == 41
