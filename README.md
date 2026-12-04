@@ -454,6 +454,33 @@ In practice:
 - use `validate` as the maintainer-side regression command after significant converter changes
 - use the generated validation report when you want the maintained full-route inventory and the per-route numeric result values
 
+## Reproducing The Experiments
+
+The experiments behind the validation numbers run in the pinned image
+(`pmc:pinned-fast`; build it with `docker build -t pmc:pinned-fast .`). Each
+command writes its outputs and a provenance block (versions, commit, image id,
+seed) to `results/study/<experiment>/`:
+
+| Experiment | Command | Outputs |
+|---|---|---|
+| Environment | `scripts/run_experiment.sh --experiment env` | `env.json` |
+| Validation inventory with all checks | `scripts/run_experiment.sh --experiment inventory` | `validation_report.{json,md,html}`, `inventory_checks.csv` |
+| Tolerance calibration (report only) | `scripts/run_experiment.sh --experiment calibrate` | `inventory_residuals.csv`, `proposed_tolerances.json`, `tolerance_derivation.md` |
+| Historical defects as positive controls | `scripts/run_experiment.sh --experiment historical` | `historical_defects.csv` |
+| Fault injection on the hub model | `scripts/run_experiment.sh --experiment campaign` | `mutants.csv`, `detection_summary.csv`, `mdd.csv`, `undetected_effective.csv` |
+| Fault injection inside exporters and importers | `scripts/run_experiment.sh --experiment campaign-adapters` | `mode_R_mutants.csv`, `mode_R_confusion.csv` |
+| Tolerance sensitivity | `scripts/run_experiment.sh --experiment sweep` | `tolerance_sweep.csv`, `tolerance_stable_ranges.csv` |
+| OpenDSS / PowerModelsDistribution tolerance study | `scripts/run_experiment.sh --experiment tolerance-study --before <older report> --after <report>` | `tolerance_study.md` and tables |
+| Attribute round trip per route | `scripts/run_experiment.sh --experiment attributes` | `attribute_roundtrip.csv`, `element_counts.csv`, `hub_preservation_matrix.md` |
+| Inventory counts | `scripts/run_experiment.sh --experiment counts [--baseline <older report>]` | `inventory_counts.{json,md}` |
+| Figures | `python experiments/fault_injection/figures.py` | `figures/*.pdf, *.png` |
+
+The fault-injection experiments refuse to start unless the check tolerances
+are frozen (git tag `tolerances-frozen` on an ancestor of HEAD, and
+`src/powermodelconverter/validation/tolerances.py` unchanged since), so the
+tolerances are fixed before any mutant is evaluated. `PMC_WORKERS` sets the
+number of parallel worker processes (default 48).
+
 ## Docker Assets
 
 The repository ships with:
@@ -493,6 +520,19 @@ Three-phase PowerModelsDistribution routes use:
 - slack mismatch tolerance: `1e-3 MVA`
 - max phase-voltage mismatch tolerance: `5e-3 pu`
 - comparison over all compared phase nodes
+
+Every validation result also carries a check certificate (`ValidationResult.checks`)
+with further checks that gate alongside slack and voltage:
+
+- `dS_br`: largest per-terminal branch-flow difference (MVA), branches matched topologically;
+- `dY`: largest relative difference of the Kron-reduced bus admittance matrix
+  (unbalanced routes compare positive and negative sequence; the zero-sequence difference is reported);
+- `dY_shunt`: relative difference of the effective shunt to ground per node (row sums of the reduced matrix);
+- several operating points: slack, voltage and branch flows also at 0.25 and 1.25 times the load.
+
+Their tolerances per route class are in `src/powermodelconverter/validation/tolerances.py`
+(`NEW_CHECK_TOLERANCES`). A check that cannot be evaluated for a route is reported as
+`n/a` with the reason.
 
 Quick interpretation for researchers:
 

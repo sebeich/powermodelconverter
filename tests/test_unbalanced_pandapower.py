@@ -10,8 +10,10 @@ from powermodelconverter.importers.pandapower_json import PandapowerImportAdapte
 from powermodelconverter.exporters.powermodels_distribution import PowerModelsDistributionAdapter
 from powermodelconverter.runtime import resolve_julia_binary, resolve_julia_depot
 from powermodelconverter.validation.powerflow import ValidationService
+from test_checks_tools import needs_julia
 
 
+@needs_julia
 def test_unbalanced_pandapower_roundtrip(tmp_path: Path) -> None:
     net = pn.ieee_european_lv_asymmetric()
     source = tmp_path / "ieee_european_lv_asymmetric.json"

@@ -4,11 +4,13 @@ from powermodelconverter.importers.opendss import OpenDSSImportAdapter
 from powermodelconverter.exporters.powermodels_distribution import PowerModelsDistributionAdapter
 from powermodelconverter.runtime import resolve_julia_binary, resolve_julia_depot
 from powermodelconverter.validation.powerflow import ValidationService
+from test_checks_tools import needs_julia
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
+@needs_julia
 def test_unbalanced_opendss_roundtrip_and_pmd_validation(tmp_path: Path) -> None:
     source = REPO_ROOT / "validation_cases/native/opendss/minimal_unbalanced_3ph.dss"
     adapter = OpenDSSImportAdapter()

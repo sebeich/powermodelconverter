@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "powermodelconverter"
-version = "0.1.0"
+version = "1.1.0"
 description = "Validation-first power system model conversion platform"
 readme = "README.md"
 requires-python = ">=3.12"
