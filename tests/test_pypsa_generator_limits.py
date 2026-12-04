@@ -37,3 +37,19 @@ def test_active_power_box_survives_a_round_trip(tmp_path):
     assert float(gen.max_p_mw) == pytest.approx(300.0)
     assert float(gen.min_p_mw) == pytest.approx(10.0)
     assert float(gen.p_mw) == pytest.approx(163.0)
+
+
+def test_line_rating_is_three_phase_in_both_directions(tmp_path):
+    """S = sqrt(3) V I. Both directions dropped the sqrt(3); being inverse, a round trip hid it."""
+    import math
+
+    net = pp.create_empty_network(sn_mva=100.0)
+    a, b = pp.create_bus(net, 110.0, name="A"), pp.create_bus(net, 110.0, name="B")
+    pp.create_ext_grid(net, a)
+    pp.create_line_from_parameters(net, a, b, 10.0, 0.1, 0.3, 10.0, 1.0, name="L", parallel=2)
+    pp.create_load(net, b, p_mw=50.0, q_mvar=10.0)
+    case = CanonicalCase.from_pandapower(case_id="r", source_format="pandapower", net=net)
+    network = PypsaAdapter().to_net(case)
+    assert float(network.lines.at["L", "s_nom"]) == pytest.approx(math.sqrt(3) * 110.0 * 1.0 * 2)
+    back = PypsaAdapter().pypsa_to_pandapower(network)
+    assert float(back.line.iloc[0].max_i_ka) == pytest.approx(1.0)

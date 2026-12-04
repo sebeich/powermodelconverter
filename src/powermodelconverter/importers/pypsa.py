@@ -134,7 +134,8 @@ class PypsaAdapter:
                 x=float(row.x_ohm_per_km) * length_km / parallel,
                 b=b,
                 g=g,
-                s_nom=max_i_ka * v_nom * parallel,
+                # three-phase rating: S = sqrt(3) * V_LL * I
+                s_nom=math.sqrt(3) * max_i_ka * v_nom * parallel,
                 num_parallel=float(parallel),
                 length=length_km,
             )
@@ -265,7 +266,9 @@ class PypsaAdapter:
             parallel = max(int(round(float(row.num_parallel))), 1) if "num_parallel" in row else 1
             c_nf_per_km = float(row.b) / (2 * math.pi * net.f_hz) * 1e9 / (length_km * parallel) if float(row.b) else 0.0
             g_us_per_km = float(row.g) * 1e6 / (length_km * parallel) if float(row.g) else 0.0
-            max_i_ka_total = float(row.s_nom) / float(network.buses.loc[row.bus0, "v_nom"]) if float(row.s_nom) else 1.0
+            # three-phase rating: I = S / (sqrt(3) * V_LL)
+            max_i_ka_total = (float(row.s_nom) / (math.sqrt(3) * float(network.buses.loc[row.bus0, "v_nom"]))
+                              if float(row.s_nom) else 1.0)
             max_i_ka = max_i_ka_total / parallel
             pp.create_line_from_parameters(
                 net,
