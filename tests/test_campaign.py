@@ -278,3 +278,30 @@ def test_mode_r_task_on_a_pypsa_route():
     effective = [r for r in rows if r.get("equivalent") is False]
     assert effective and all(r["detected_R"] in (True, False) for r in effective)
     assert not rows[0]["baseline_gate_failed"]
+
+
+# --------------------------------------------------------------------------- determinism
+
+
+def _without_runtime(path):
+    with path.open() as handle:
+        rows = list(csv.DictReader(handle))
+    for row in rows:
+        row.pop("runtime_s", None)
+    return rows
+
+
+def test_campaign_output_is_deterministic(tmp_path):
+    # Same slice twice, with different worker counts: identical rows apart from the runtime column.
+    # The slice covers random single-element sampling (D15), a discrete class (D11) and an
+    # unbalanced case.
+    args = ["--cases", "case14_ieee", "core_unb_radial_loads", "--classes", "D11", "D15"]
+    rc._reference.cache_clear()
+    assert rc.main([*args, "--out", str(tmp_path / "a"), "--workers", "1"]) == 0
+    rc._reference.cache_clear()
+    assert rc.main([*args, "--out", str(tmp_path / "b"), "--workers", "3"]) == 0
+    first, second = _without_runtime(tmp_path / "a/mutants.csv"), _without_runtime(tmp_path / "b/mutants.csv")
+    assert len(first) > 10 and {r["case"] for r in first} == {"case14_ieee", "core_unb_radial_loads"}
+    assert any(r["scope"] == "S" for r in first)
+    assert first == second
+    rc._reference.cache_clear()
