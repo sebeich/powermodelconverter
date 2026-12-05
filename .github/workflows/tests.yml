@@ -3,11 +3,14 @@ name: tests
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
-  unit-tests:
-    # Python-only environment: tests that need Julia (PowerModels, PowerModelsDistribution)
-    # or Octave/MATPOWER are skipped; the Docker image runs the full suite.
+  python:
+    # Quick feedback in a plain Python environment: tests that need Julia
+    # (PowerModels, PowerModelsDistribution) or Octave/MATPOWER skip here and
+    # run in the full-stack job below.
+    name: Python-only unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,3 +24,50 @@ jobs:
         run: python -m pip install -e . pytest-xdist
       - name: Run the tests
         run: python -m pytest -q -n auto tests
+
+  full-stack:
+    # Every test and the whole validation inventory in the pinned image, which
+    # carries Julia (PowerModels, PowerModelsDistribution), Octave with MATPOWER
+    # and OpenDSS next to the Python stack.
+    name: Full suite and validation inventory (pinned image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Free disk space for the image
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # history and tags: historical-defect tests, tolerance-freeze guard
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the pinned image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: pmc:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run the full test suite
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/workspace -w /workspace \
+            -e HOME=/tmp/pmc-home -e MPLCONFIGDIR=/tmp/pmc-home/mpl \
+            -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 -e MKL_NUM_THREADS=1 \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/workspace \
+            --entrypoint /usr/local/bin/powermodelconverter-entrypoint pmc:ci \
+            python -m pytest -q -n auto -rs tests
+      - name: Validation inventory with all checks
+        run: PMC_IMAGE_TAG=pmc:ci PMC_WORKERS=4 scripts/run_experiment.sh --experiment inventory
+      - name: Every validated route passes every check
+        # 149 routes validate from the files in this repository; the remaining
+        # inventory routes need inputs that are not shipped and report not_validated.
+        run: python3 scripts/check_validation_report.py results/study/inventory/validation_report.json --min-validated 149
+      - name: Keep the inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-inventory
+          path: results/study/inventory/
+          if-no-files-found: ignore
