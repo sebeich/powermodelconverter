@@ -270,8 +270,8 @@ def main() -> None:
                 )
             )
 
-        # PYPOWER native balanced sample
-        pypower_source = REPO_ROOT / "input/DTU7K.py"
+        # PYPOWER: DTU 7k-bus connected network (case builder in validation_cases, data from dtu-adn in input/)
+        pypower_source = REPO_ROOT / "validation_cases/native/pypower/DTU7K.py"
         pypower_adapter = PypowerImportAdapter()
         try:
             pypower_reference = pypower_adapter.solve_source_case(pypower_source)

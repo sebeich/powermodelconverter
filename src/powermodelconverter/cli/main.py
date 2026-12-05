@@ -131,6 +131,15 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+DTU7K_CASE = REPO_ROOT / "validation_cases" / "native" / "pypower" / "DTU7K.py"
+
+
+def dtu7k_source(case_id: str) -> str:
+    """PYPOWER source spec for a DTU7K route: ``DTU7K_<subnet>`` selects the subnet, default 26."""
+    match = re.fullmatch(r"DTU7K_(\d+)", str(case_id))
+    return f"{DTU7K_CASE}::{match.group(1) if match else 26}"
+
+
 def add_source_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--source-format", choices=SOURCE_FORMATS)
     parser.add_argument("--source", required=True)
@@ -1303,9 +1312,7 @@ def resolve_registered_case_source(route: Route) -> str | Path:
     if route.source_tool == "pypsa" and case_id in {"case9", "case9_from_matpower.pandapower"}:
         return sample_root / "matpower/case9.pypsa.nc"
     if route.source_tool == "pypower":
-        if "26" in case_id:
-            return str(REPO_ROOT / "input" / "DTU7K.py") + "::26"
-        return REPO_ROOT / "input" / "DTU7K.py"
+        return dtu7k_source(case_id)
     if route.source_tool == "simbench":
         return "1-HV-mixed--0-no_sw"
     if route.source_tool == "powersystems":

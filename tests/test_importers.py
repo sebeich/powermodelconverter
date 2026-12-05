@@ -25,7 +25,7 @@ from powermodelconverter.validation.powerflow import ValidationService
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DTU_ADN_SOURCE = REPO_ROOT / "input/DTU_ADN.py"
-DTU7K_SOURCE = REPO_ROOT / "input/DTU7K.py"
+DTU7K_SOURCE = REPO_ROOT / "validation_cases/native/pypower/DTU7K.py"
 
 
 def test_matpower_import() -> None:
@@ -188,8 +188,8 @@ def test_pypower_dtu_network_only_import_and_validation() -> None:
 
 
 def test_pypower_dtu7k_connected_network_default_and_explicit_subnet() -> None:
-    if not DTU7K_SOURCE.exists():
-        pytest.skip("DTU7K.py is a local scratch input; promote it to validation_cases before making this mandatory.")
+    if not DTU_ADN_SOURCE.exists():
+        pytest.skip("input/DTU_ADN.py and input/DTU_ADN/ are not shipped; they come from the dtu-adn package on PyPI (see the CI workflow).")
 
     adapter = PypowerImportAdapter()
     validator = ValidationService()
@@ -215,8 +215,8 @@ def test_pypower_dtu7k_connected_network_default_and_explicit_subnet() -> None:
 
 
 def test_pypower_dtu7k_subnet_27_validates_against_source_snapshot() -> None:
-    if not DTU7K_SOURCE.exists():
-        pytest.skip("DTU7K.py is a local scratch input; promote it to validation_cases before making this mandatory.")
+    if not DTU_ADN_SOURCE.exists():
+        pytest.skip("input/DTU_ADN.py and input/DTU_ADN/ are not shipped; they come from the dtu-adn package on PyPI (see the CI workflow).")
 
     adapter = PypowerImportAdapter()
     validator = ValidationService()

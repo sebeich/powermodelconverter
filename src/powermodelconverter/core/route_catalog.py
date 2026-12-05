@@ -621,7 +621,14 @@ ROUTE_CATALOG_BY_TARGET = {
             'source_tool': 'pypower',
             'model_type': 'balanced',
             'case_id': 'DTU7K_26',
-            'notes': "Skipped strict bilateral validation for DTU7K subnet 26 because one side did not converge: newtonpf() missing 1 required positional argument: 'options'.",
+            'notes': 'DTU 7k-bus active distribution network, 60 kV grid with the 10/0.4 kV subnet 26 attached (public dtu-adn data), solved in PYPOWER and validated after import into pandapower.',
+            'requires': [],
+        },
+        {
+            'source_tool': 'pypower',
+            'model_type': 'balanced',
+            'case_id': 'DTU7K_27',
+            'notes': 'DTU 7k-bus active distribution network, 60 kV grid with the 10/0.4 kV subnet 27 attached (public dtu-adn data), solved in PYPOWER and validated after import into pandapower.',
             'requires': [],
         },
         {
