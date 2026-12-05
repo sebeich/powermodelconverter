@@ -169,7 +169,7 @@ def test_pypower_import_from_python_case(tmp_path: Path) -> None:
 def test_pypower_dtu_network_only_import_and_validation() -> None:
     source = DTU_ADN_SOURCE
     if not source.exists():
-        pytest.skip("DTU_ADN.py is a local scratch input; promote it to validation_cases before making this mandatory.")
+        pytest.skip("input/DTU_ADN.py and input/DTU_ADN/ are not shipped; they come from the dtu-adn package on PyPI (see the CI workflow).")
 
     adapter = PypowerImportAdapter()
     case = adapter.import_case(source)
