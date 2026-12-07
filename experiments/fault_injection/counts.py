@@ -6,7 +6,7 @@
 Per report:
 - records by status, model type, route class and check class;
 - gating: validated on dS and dV (the existing verdict) and passing every gating
-  check (dS, dV, dS_br, dY, dY_shunt), with the records that pass the first but
+  check (dS, dV, dS_br, dY, dY_shunt, dY_zero_line), with the records that pass the first but
   not the second;
 - per check: pass / fail / n/a, and the n/a reasons grouped;
 - several-operating-point summary statuses;
@@ -113,7 +113,7 @@ def write_markdown(result: dict[str, Any], path: Path) -> None:
     lines += ["", "## Gating", "",
               f"- validated on dS and dV: {gating['validated_dS_dV']}",
               f"- with a check certificate: {gating['with_certificate']}",
-              f"- passing every gating check (dS, dV, dS_br, dY, dY_shunt): {gating['passing_all_gating_checks']}",
+              f"- passing every gating check ({', '.join(GATING)}): {gating['passing_all_gating_checks']}",
               f"- validated on dS/dV but failing a new check: {len(gating['validated_but_failing_new_checks'])}"]
     lines += [f"  - {' / '.join(item['record'])}: {', '.join(item['failed_checks'])}"
               for item in gating["validated_but_failing_new_checks"]]

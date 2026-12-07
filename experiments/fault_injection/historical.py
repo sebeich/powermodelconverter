@@ -6,7 +6,7 @@ for today's, or (where the defect sits in a written file) the emitted file with
 the fix reverted. The same route is then run with the current adapter. Case,
 reference solver, comparison code and tolerances are the current ones; only the
 conversion differs. Every check of the certificate is recorded for both
-variants (dS, dV, dS_br, dY, dY_shunt), so the table shows which check detects
+variants (dS, dV, dS_br, dY, dY_shunt, dY_zero_line), so the table shows which check detects
 which defect.
 
 Revisions:
