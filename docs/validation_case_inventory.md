@@ -8,11 +8,8 @@ The validation cases now live under `validation_cases/`. The Python package unde
 | --- | --- |
 | `src/powermodelconverter/` | Hub-and-spoke converter code. The hub is the canonical pandapower-backed case. |
 | `validation_cases/native/` | Small source fixtures grouped by native source tool. |
-| `validation_cases/native/outputs/` | Checked derived exports from native fixtures. |
-| `validation_cases/pypsa-eur/` | PyPSA-Eur data-only validation cases and derived pandapower outputs. |
-| `validation_cases/ding0/` | DING0-origin validation snapshots and hub-spoke exports. |
 | `validation_cases/pglib/` | Selected PGLib MATPOWER source cases for MATPOWER validation. |
-| `docs/validation_report.*` | Generated validation overview used for publication/review. |
+| `docs/validation_report.*` | Generated validation report: every route of the inventory with its check certificate. |
 | `artifacts/exports/` | Ignored scratch output from CLI runs. |
 | `input/` | Ignored scratch/download/build area. Full upstream repositories may live here locally, but are not validation cases. |
 
@@ -32,14 +29,9 @@ The validation cases now live under `validation_cases/`. The Python package unde
 | `pglib_opf_case5_pjm` | MATPOWER/PGLib | balanced | `validation_cases/pglib/source/pglib_opf_case5_pjm.m` |
 | `pglib_opf_case14_ieee` | MATPOWER/PGLib | balanced | `validation_cases/pglib/source/pglib_opf_case14_ieee.m` |
 | `pglib_opf_case30_ieee__api` | MATPOWER/PGLib | balanced | `validation_cases/pglib/source/pglib_opf_case30_ieee__api.m` |
-| `ding0_oep_hub_spoke_952_998_1021_1062` | DING0/OEP | balanced | `validation_cases/ding0/oep_hub_spoke_952_998_1021_1062/outputs/*.json` and `*.pypsa.nc` |
-| `pypsa_eur_osm_raw_de_60kv` | PyPSA-Eur | balanced | `validation_cases/pypsa-eur/osm_raw_de_60kv/source/base.nc` |
-| `pypsa_eur_hv_all_de_mv` | PyPSA-Eur | balanced | `validation_cases/pypsa-eur/hv_all_de_mv/source/base_s_all_elec_de_mv_overlay.nc` |
 
-## PyPSA-Eur Cases
+Further routes of the report are built at run time: pmc's common-subset cases (`core_*`), pandapower's bundled networks, the MATPOWER cases of the PowerModels.jl package, and small PyPSA networks built in code.
 
-`pypsa_eur_osm_raw_de_60kv` is the Germany OSM raw topology down to 60 kV. It is kept as data only, not as a vendored PyPSA-Eur checkout. The output folder contains the converted pandapower JSON, diagnostic JSON, static HTML plot, PNG, and validation JSON.
+## Large Cases Built Locally
 
-`pypsa_eur_hv_all_de_mv` combines the normal Europe HV PyPSA-Eur model with the Germany MV/110 kV OSM overlay. The source summary records 8660 buses, 12257 lines, 696 transformers, and 7 sub-networks. Its outputs include the full pandapower JSON and every pandapower island as a separate JSON under `validation_cases/pypsa-eur/hv_all_de_mv/outputs/pypsa_eur_hv_all_de_mv.pandapower_all_islands/`.
-
-The full PyPSA-Eur repository is not part of the validation collection. Local clones and Snakemake work directories belong under ignored `input/`; only the resulting NetCDF source data and converter outputs are retained here.
+Large network data are not shipped. PyPSA-Eur cases are built locally with `scripts/retrieve_pypsa_eur_osm_de_chunked.py`, `scripts/build_pypsa_eur_hv_de_mv_overlay.py` and `scripts/import_pypsa_eur_to_pandapower.py`, DING0 grids with the DING0 importer; their files go to the ignored `input/` and `validation_cases/` subfolders. When their validation outputs are present, `scripts/generate_validation_report.py` adds their records to the report; the committed report covers the shipped and run-time cases only.

@@ -108,7 +108,7 @@ When you want the actual result numbers:
 - [src/powermodelconverter/julia_pmd](src/powermodelconverter/julia_pmd)
   Local Julia project used for `PowerModelsDistribution` validation.
 - [validation_cases](validation_cases)
-  Canonical validation-case collection. It contains native fixtures, published benchmark snapshots, PyPSA-Eur data-only cases, and checked derived artifacts used by reports and tests.
+  Canonical validation-case collection: small native fixtures and selected PGLib cases used by reports and tests. Large network data (PyPSA-Eur, DING0) are built locally and not shipped.
 - [docs](docs)
   Generated validation inventory and documentation. Model artifacts live in `validation_cases`, not under `docs`.
 - [tests](tests)
