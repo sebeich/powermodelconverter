@@ -34,4 +34,4 @@ Further routes of the report are built at run time: pmc's common-subset cases (`
 
 ## Large Cases Built Locally
 
-Large network data are not shipped. PyPSA-Eur cases are built locally with `scripts/retrieve_pypsa_eur_osm_de_chunked.py`, `scripts/build_pypsa_eur_hv_de_mv_overlay.py` and `scripts/import_pypsa_eur_to_pandapower.py`, DING0 grids with the DING0 importer; their files go to the ignored `input/` and `validation_cases/` subfolders. When their validation outputs are present, `scripts/generate_validation_report.py` adds their records to the report; the committed report covers the shipped and run-time cases only.
+Large network data are not shipped. PyPSA-Eur cases are built locally with `scripts/retrieve_pypsa_eur_osm_de_chunked.py`, `scripts/build_pypsa_eur_hv_de_mv_overlay.py` and `scripts/import_pypsa_eur_to_pandapower.py`; their files go to the ignored `input/` and `validation_cases/` subfolders. When their validation outputs are present, `scripts/generate_validation_report.py` adds their records to the report; the committed report covers the shipped and run-time cases only.

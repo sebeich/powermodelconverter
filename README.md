@@ -108,7 +108,7 @@ When you want the actual result numbers:
 - [src/powermodelconverter/julia_pmd](src/powermodelconverter/julia_pmd)
   Local Julia project used for `PowerModelsDistribution` validation.
 - [validation_cases](validation_cases)
-  Canonical validation-case collection: small native fixtures and selected PGLib cases used by reports and tests. Large network data (PyPSA-Eur, DING0) are built locally and not shipped.
+  Canonical validation-case collection: small native fixtures and selected PGLib cases used by reports and tests. Large network data (PyPSA-Eur) are built locally and not shipped.
 - [docs](docs)
   Generated validation inventory and documentation. Model artifacts live in `validation_cases`, not under `docs`.
 - [tests](tests)
@@ -273,7 +273,7 @@ That installs the local Julia dependencies used by the validation scripts in [sr
 
 ## License
 
-This project is released under the BSD 3-Clause License. See [LICENSE](LICENSE).
+This project is released under the BSD 3-Clause License. See [LICENSE](LICENSE). The network data shipped under `validation_cases/` comes from third parties (PGLib-OPF, MATPOWER, OpenDSS/IEEE PES, ENTSO-E, pandapower/IEEE PES) and keeps its own terms; see [THIRD_PARTY_DATA.md](THIRD_PARTY_DATA.md).
 
 ## Sample Cases And Provenance
 
