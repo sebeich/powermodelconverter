@@ -1,24 +1,26 @@
-"""Download the third-party network data that is not shipped with the repository.
+"""Provide the third-party network data that is not shipped with the repository.
 
-The files are fetched from their original publishers, checked against a pinned
-SHA-256 and written to the git-ignored paths the tests, the validation report
-and the experiments read. Their terms are listed in THIRD_PARTY_DATA.md.
+Downloaded files are fetched from their original publishers and checked against
+a pinned SHA-256; generated files are built from an installed package. Both are
+written to the git-ignored paths the tests, the validation report and the
+experiments read. Sources and terms are listed in THIRD_PARTY_DATA.md.
 
     python scripts/fetch_test_data.py              # all datasets
-    python scripts/fetch_test_data.py case9 smallgrid
+    python scripts/fetch_test_data.py case9 smallgrid ieee_european_lv
     python scripts/fetch_test_data.py --check      # report what is missing, download nothing
 
 The tests, the report generator and the experiment runner call ``ensure()``,
-which downloads only what is missing.
+which provides only what is missing.
 
-Only the Python standard library is used. Existing files with the expected
-checksum are left alone.
+Downloads use only the Python standard library; the generated network needs
+pandapower. Existing files with the expected checksum are left alone.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import io
 import sys
 import tempfile
@@ -34,15 +36,15 @@ CGMES_DIR = REPO_ROOT / "validation_cases/native/cgmes"
 @dataclass(frozen=True)
 class Target:
     path: Path
-    sha256: str
+    sha256: str | None  # None: generated, checked for presence only
 
 
 @dataclass(frozen=True)
 class Dataset:
     name: str
     description: str
-    url: str
-    sha256: str
+    url: str | None  # None: generated locally
+    sha256: str | None
     targets: tuple[Target, ...]
 
 
@@ -67,6 +69,13 @@ DATASETS = (
                    "130b098ea3c2d17675323ccdf70ea1bfab91ae5982de76b13458536abfd51938"),
         ),
     ),
+    Dataset(
+        name="ieee_european_lv",
+        description="IEEE European LV test feeder as provided by pandapower.networks.ieee_european_lv_asymmetric()",
+        url=None,
+        sha256=None,
+        targets=(Target(REPO_ROOT / "validation_cases/native/pandapower/ieee_european_lv_asymmetric.json", None),),
+    ),
 )
 BY_NAME = {dataset.name: dataset for dataset in DATASETS}
 
@@ -79,7 +88,7 @@ def _present(dataset: Dataset) -> bool:
     for target in dataset.targets:
         if not target.path.exists():
             return False
-        if _sha256(target.path.read_bytes()) != target.sha256:
+        if target.sha256 is not None and _sha256(target.path.read_bytes()) != target.sha256:
             return False
     return True
 
@@ -101,6 +110,7 @@ def _write_atomic(path: Path, data: bytes, expected: str) -> None:
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
         handle.write(data)
         tmp = Path(handle.name)
+    tmp.chmod(0o644)  # NamedTemporaryFile creates 0600
     tmp.replace(path)
 
 
@@ -116,6 +126,22 @@ def _install(dataset: Dataset, data: bytes) -> None:
         raise ValueError(dataset.name)
 
 
+def _generate(dataset: Dataset) -> None:
+    if dataset.name == "ieee_european_lv":
+        import pandapower as pp
+        import pandapower.networks as pn
+
+        target = dataset.targets[0].path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".json", delete=False) as handle:
+            tmp = Path(handle.name)
+        pp.to_json(pn.ieee_european_lv_asymmetric(), str(tmp))
+        tmp.chmod(0o644)  # NamedTemporaryFile creates 0600
+        tmp.replace(target)
+    else:  # pragma: no cover - guarded by DATASETS
+        raise ValueError(dataset.name)
+
+
 def fetch(names: list[str] | None = None, *, quiet: bool = False) -> list[str]:
     """Fetch the named datasets (all when ``names`` is empty); return the names downloaded."""
     downloaded = []
@@ -124,8 +150,12 @@ def fetch(names: list[str] | None = None, *, quiet: bool = False) -> list[str]:
         if _present(dataset):
             continue
         if not quiet:
-            print(f"fetching {dataset.name}: {dataset.description}\n  from {dataset.url}", file=sys.stderr)
-        _install(dataset, _download(dataset))
+            source = f"from {dataset.url}" if dataset.url else "generated locally"
+            print(f"fetching {dataset.name}: {dataset.description}\n  {source}", file=sys.stderr)
+        if dataset.url is None:
+            _generate(dataset)
+        else:
+            _install(dataset, _download(dataset))
         downloaded.append(name)
     return downloaded
 
@@ -150,8 +180,14 @@ def main(argv: list[str] | None = None) -> int:
         absent = missing(args.datasets)
         print("missing: " + ", ".join(absent) if absent else "all present")
         return 1 if absent else 0
-    fetch(args.datasets)
-    print("all present")
+    names = args.datasets or list(BY_NAME)
+    if not args.datasets and importlib.util.find_spec("pandapower") is None:
+        skipped = [name for name in names if BY_NAME[name].url is None]
+        names = [name for name in names if name not in skipped]
+        print(f"pandapower is not installed: skipping {', '.join(skipped)} "
+              "(generated on first use by the tests, the report and the experiments)", file=sys.stderr)
+    fetch(names)
+    print("done")
     return 0
 
 

@@ -24,16 +24,6 @@
       "notes": "Native pandapower CGMES/CIM import is wrapped for balanced models, and balanced export is validated by re-importing the generated CGMES package through pandapower. Current export scope is the supported bus-branch subset with one slack source, lines, transformers, and constant-power loads."
     },
     {
-      "tool": "ding0",
-      "balanced_import": true,
-      "balanced_export": false,
-      "balanced_validation": false,
-      "unbalanced_import": false,
-      "unbalanced_export": false,
-      "unbalanced_validation": false,
-      "notes": "Primary ding0 import builds the hub pandapower model directly. Validation against ding0 power-flow results is pending."
-    },
-    {
       "tool": "matpower",
       "balanced_import": true,
       "balanced_export": true,
@@ -14941,8 +14931,8 @@
       "export_tool": "opendss",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 1.9748057241411207e-05,
-      "max_voltage_delta_pu": 3.9063195969178224e-05,
+      "slack_delta_mva": 1.974830647870748e-05,
+      "max_voltage_delta_pu": 3.906319596917539e-05,
       "compared_points": 3,
       "notes": "Balanced common-subset interoperability case. Supported elements: one slack source, buses, lines, and constant-power loads.",
       "diagnostic": {
@@ -14960,34 +14950,34 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 1.9748057241411207e-05,
+            "value": 1.974830647870748e-05,
             "tolerance": 0.11,
             "status": "pass",
             "na_reason": null,
             "details": {},
-            "ratio": 0.00017952779310373825
+            "ratio": 0.0001795300588973407
           },
           "dV": {
             "name": "dV",
-            "value": 3.9063195969178224e-05,
+            "value": 3.906319596917539e-05,
             "tolerance": 0.001,
             "status": "pass",
             "na_reason": null,
             "details": {
               "compared_points": 3
             },
-            "ratio": 0.039063195969178226
+            "ratio": 0.03906319596917539
           },
           "dS_br": {
             "name": "dS_br",
-            "value": 1.3595662803013362e-05,
+            "value": 1.3595661846353101e-05,
             "tolerance": 0.0005,
             "status": "pass",
             "na_reason": null,
             "details": {
-              "dS_br": 1.3595662803013362e-05,
-              "dS_br_rel": 6.033818093834763e-07,
-              "dP_loss": 9.145108244013045e-07,
+              "dS_br": 1.3595661846353101e-05,
+              "dS_br_rel": 6.03381766926451e-07,
+              "dP_loss": 9.145102559671159e-07,
               "n_branch_points": 4,
               "n_unmatched_reference": 0,
               "n_unmatched_candidate": 0,
@@ -15004,13 +14994,13 @@
                   4.777191820786356
                 ],
                 "s_candidate_mva": [
-                  22.020199854872626,
-                  4.777205397581785
+                  22.020199854872885,
+                  4.777205397580813
                 ]
               },
               "unmatched_examples": []
             },
-            "ratio": 0.027191325606026724
+            "ratio": 0.0271913236927062
           },
           "dY": {
             "name": "dY",
@@ -15033,7 +15023,7 @@
               ],
               "y_floor": 0.017852421863229214,
               "struct_examples": [],
-              "dY_shunt_rel": 2.4255740745582077e-11,
+              "dY_shunt_rel": 2.400864696030414e-11,
               "dY_shunt_argmax": "b0",
               "comparison_frame": "nodes",
               "dY_zero_rel": null,
@@ -15054,7 +15044,7 @@
           },
           "dY_shunt": {
             "name": "dY_shunt",
-            "value": 2.4255740745582077e-11,
+            "value": 2.400864696030414e-11,
             "tolerance": 2e-09,
             "status": "pass",
             "na_reason": null,
@@ -15062,7 +15052,7 @@
               "dY_shunt_argmax": "b0",
               "n_common_nodes": 3
             },
-            "ratio": 0.012127870372791038
+            "ratio": 0.012004323480152068
           },
           "dY_zero_line": {
             "name": "dY_zero_line",
@@ -15107,23 +15097,23 @@
           "1.0": {
             "dS": {
               "status": "pass",
-              "value": 1.9748057241411207e-05,
+              "value": 1.974830647870748e-05,
               "tolerance": 0.11,
-              "ratio": 0.00017952779310373825,
+              "ratio": 0.0001795300588973407,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 3.9063195969178224e-05,
+              "value": 3.906319596917539e-05,
               "tolerance": 0.001,
-              "ratio": 0.039063195969178226,
+              "ratio": 0.03906319596917539,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 1.3595662803013362e-05,
+              "value": 1.3595661846353101e-05,
               "tolerance": 0.0005,
-              "ratio": 0.027191325606026724,
+              "ratio": 0.0271913236927062,
               "na_reason": null
             }
           },
@@ -15153,43 +15143,43 @@
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 2.747900752450591e-05,
+              "value": 2.747906304101119e-05,
               "tolerance": 0.11,
-              "ratio": 0.0002498091593136901,
+              "ratio": 0.0002498096640091926,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 4.889156157492562e-05,
+              "value": 4.88915615748222e-05,
               "tolerance": 0.001,
-              "ratio": 0.04889156157492562,
+              "ratio": 0.0488915615748222,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 1.9170952694246508e-05,
+              "value": 1.9170952981617987e-05,
               "tolerance": 0.0005,
-              "ratio": 0.03834190538849302,
+              "ratio": 0.03834190596323597,
               "na_reason": null
             }
           }
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.0002498091593136901,
-            "max_value": 2.747900752450591e-05,
+            "max_ratio": 0.0002498096640091926,
+            "max_value": 2.747906304101119e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dV": {
-            "max_ratio": 0.04889156157492562,
-            "max_value": 4.889156157492562e-05,
+            "max_ratio": 0.0488915615748222,
+            "max_value": 4.88915615748222e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dS_br": {
-            "max_ratio": 0.03834190538849302,
-            "max_value": 1.9170952694246508e-05,
+            "max_ratio": 0.03834190596323597,
+            "max_value": 1.9170952981617987e-05,
             "status": "pass",
             "n_lambda_na": 0
           }
@@ -18134,66 +18124,66 @@
           "0.25": {
             "dS": {
               "status": "pass",
-              "value": 5.7776177785185005e-06,
+              "value": 5.77747439638215e-06,
               "tolerance": 0.11,
-              "ratio": 5.2523797986531825e-05,
+              "ratio": 5.2522494512565e-05,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 1.2038084989638813e-05,
+              "value": 1.2038084989872647e-05,
               "tolerance": 0.001,
-              "ratio": 0.012038084989638813,
+              "ratio": 0.012038084989872647,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 3.2239353221953366e-06,
+              "value": 3.2239401441541067e-06,
               "tolerance": 0.0005,
-              "ratio": 0.006447870644390673,
+              "ratio": 0.006447880288308214,
               "na_reason": null
             }
           },
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 3.921143975548857e-05,
+              "value": 3.921142350512812e-05,
               "tolerance": 0.11,
-              "ratio": 0.00035646763414080515,
+              "ratio": 0.0003564674864102556,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 6.081334755408156e-05,
+              "value": 6.081334755421458e-05,
               "tolerance": 0.001,
-              "ratio": 0.060813347554081555,
+              "ratio": 0.060813347554214574,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 2.20919069625037e-05,
+              "value": 2.2091913603261385e-05,
               "tolerance": 0.0005,
-              "ratio": 0.0441838139250074,
+              "ratio": 0.044183827206522766,
               "na_reason": null
             }
           }
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.00035646763414080515,
-            "max_value": 3.921143975548857e-05,
+            "max_ratio": 0.0003564674864102556,
+            "max_value": 3.921142350512812e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dV": {
-            "max_ratio": 0.060813347554081555,
-            "max_value": 6.081334755408156e-05,
+            "max_ratio": 0.060813347554214574,
+            "max_value": 6.081334755421458e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dS_br": {
-            "max_ratio": 0.0441838139250074,
-            "max_value": 2.20919069625037e-05,
+            "max_ratio": 0.044183827206522766,
+            "max_value": 2.2091913603261385e-05,
             "status": "pass",
             "n_lambda_na": 0
           }
@@ -32162,7 +32152,7 @@
       "slack_delta_mva": 0.0,
       "max_voltage_delta_pu": 0.00016828288855812656,
       "compared_points": 118,
-      "notes": "Official pandapower SmallGrid CGMES sample imported through pandapower's native CGMES loader.",
+      "notes": "ENTSO-E CGMES SmallGrid test configuration imported through pandapower's native CGMES loader.",
       "diagnostic": {
         "tool": "pandapower.diagnostic",
         "pandapower_version": "3.5.4",

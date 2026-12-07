@@ -27,9 +27,10 @@ validation_cases/*
 !validation_cases/pglib/
 validation_cases/native/outputs/
 validation_cases/native/matpower/*.pandapower.json
-# Third-party data downloaded by scripts/fetch_test_data.py, not redistributed here.
+# Third-party data provided by scripts/fetch_test_data.py (downloaded or generated), not shipped.
 validation_cases/native/matpower/case9.m
 validation_cases/native/cgmes/
+validation_cases/native/pandapower/ieee_european_lv_asymmetric.json
 # Generated runtime and experimental helper outputs.
 src/powermodelconverter/runtime/
 src/powermodelconverter/julia_psi/

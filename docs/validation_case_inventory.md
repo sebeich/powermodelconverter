@@ -24,7 +24,7 @@ The validation cases now live under `validation_cases/`. The Python package unde
 | `minimal_unbalanced_3ph` | OpenDSS | unbalanced | `validation_cases/native/opendss/minimal_unbalanced_3ph.dss` |
 | `minimal_unbalanced_branch` | OpenDSS | unbalanced | `validation_cases/native/opendss/minimal_unbalanced_branch.dss` |
 | `ieee13_opendss` | OpenDSS | unbalanced | `validation_cases/native/opendss/IEEE13Nodeckt.dss` plus bus XY and line-code files |
-| `ieee_european_lv_asymmetric` | pandapower | unbalanced | `validation_cases/native/pandapower/ieee_european_lv_asymmetric.json` |
+| `ieee_european_lv_asymmetric` | pandapower | unbalanced | `validation_cases/native/pandapower/ieee_european_lv_asymmetric.json` (generated, see below) |
 | `DTU7K_26`, `DTU7K_27` | PYPOWER | balanced | `validation_cases/native/pypower/DTU7K.py` (case builder; the network data come from the public `dtu-adn` package, fetched into `input/`, see the CI workflow) |
 | `pglib_opf_case5_pjm` | MATPOWER/PGLib | balanced | `validation_cases/pglib/source/pglib_opf_case5_pjm.m` |
 | `pglib_opf_case14_ieee` | MATPOWER/PGLib | balanced | `validation_cases/pglib/source/pglib_opf_case14_ieee.m` |
@@ -32,10 +32,10 @@ The validation cases now live under `validation_cases/`. The Python package unde
 
 Further routes of the report are built at run time: pmc's common-subset cases (`core_*`), pandapower's bundled networks, the MATPOWER cases of the PowerModels.jl package, and small PyPSA networks built in code.
 
-## Downloaded Cases
+## Downloaded And Generated Cases
 
-MATPOWER's `case9.m` and ENTSO-E's CGMES SmallGrid test configuration are not shipped. `scripts/fetch_test_data.py` downloads them from their publishers and checks their SHA-256; the tests, the report generator and the experiment runner call it when a file is missing. Sources and terms: [THIRD_PARTY_DATA.md](../THIRD_PARTY_DATA.md).
+MATPOWER's `case9.m`, ENTSO-E's CGMES SmallGrid test configuration and pandapower's IEEE European LV network are not shipped. `scripts/fetch_test_data.py` downloads the first two from their publishers and checks their SHA-256, and writes the third from the installed pandapower; the tests, the report generator and the experiment runner call it when a file is missing. Sources and terms: [THIRD_PARTY_DATA.md](../THIRD_PARTY_DATA.md).
 
 ## Large Cases Built Locally
 
-Large network data are not shipped. PyPSA-Eur cases are built locally with `scripts/retrieve_pypsa_eur_osm_de_chunked.py`, `scripts/build_pypsa_eur_hv_de_mv_overlay.py` and `scripts/import_pypsa_eur_to_pandapower.py`; their files go to the ignored `input/` and `validation_cases/` subfolders. When their validation outputs are present, `scripts/generate_validation_report.py` adds their records to the report; the committed report covers the shipped, downloaded and run-time cases.
+Large network data are not shipped. PyPSA-Eur cases are built locally with `scripts/retrieve_pypsa_eur_osm_de_chunked.py`, `scripts/build_pypsa_eur_hv_de_mv_overlay.py` and `scripts/import_pypsa_eur_to_pandapower.py`; their files go to the ignored `input/` and `validation_cases/` subfolders. When their validation outputs are present, `scripts/generate_validation_report.py` adds their records to the report; the committed report covers the shipped, downloaded, generated and run-time cases.
