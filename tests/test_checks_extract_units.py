@@ -156,6 +156,7 @@ def test_opendss_state_frames_and_base_override():
     assert {f.phase for f in phase.branch_flows.flows} == {"a", "b", "c"}
     assert all(f.phase is None for f in balanced.branch_flows.flows)
     assert sorted(balanced.admittance.nodes) == ["loadbus", "mvbus", "sourcebus"]
+    assert phase.admittance.transformer_buses == frozenset({"sourcebus", "mvbus"})  # Transformer.sub
     # the balanced terminal power is the sum of the three phase powers
     total = sum(f.s_mva for f in phase.branch_flows.flows if f.name == "feeder" and f.terminal_bus == "mvbus")
     balanced_feeder = [f.s_mva for f in balanced.branch_flows.flows if f.name == "feeder" and f.terminal_bus == "mvbus"]
@@ -254,3 +255,16 @@ def test_build_ppc_leaves_the_net_untouched_and_admittance_3ph_needs_a_3ph_solut
     pd.testing.assert_frame_equal(net.line, before)
     with pytest.raises(ValueError):
         extract_pandapower.admittance_3ph(net)
+
+
+def test_transformer_buses_of_a_pandapower_net():
+    import pandapower as pp
+
+    net = pp.create_empty_network()
+    buses = [pp.create_bus(net, vn_kv=kv, name=name) for kv, name in
+             [(110, "HV"), (20, "MV"), (10, "LV"), (0.4, "X"), (0.4, "Y"), (20, "Z")]]
+    pp.create_transformer(net, buses[0], buses[1], std_type="25 MVA 110/20 kV")
+    pp.create_transformer3w(net, buses[0], buses[2], buses[3], std_type="63/25/38 MVA 110/20/10 kV")
+    pp.create_transformer(net, buses[5], buses[4], std_type="0.4 MVA 20/0.4 kV", in_service=False)
+    assert extract_pandapower.transformer_buses(net) == frozenset({"hv", "mv", "lv", "x"})
+    assert extract_pandapower.transformer_buses(pp.create_empty_network()) == frozenset()

@@ -109,6 +109,9 @@ class AdmittanceComparison:
     dY_zero_rel: float | None = None
     dY_phase_rel: float | None = None
     frame_note: str | None = None
+    # Zero-sequence entries without a transformer at both ends (see compare_admittance).
+    dY_zero_line_rel: float | None = None
+    zero_line_note: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -129,6 +132,8 @@ class AdmittanceComparison:
             "dY_zero_rel": self.dY_zero_rel,
             "dY_phase_rel": self.dY_phase_rel,
             "frame_note": self.frame_note,
+            "dY_zero_line_rel": self.dY_zero_line_rel,
+            "zero_line_note": self.zero_line_note,
         }
 
 
@@ -197,6 +202,13 @@ def compare_admittance(reference: NamedAdmittance, candidate: NamedAdmittance, *
     counterpart), while positive/negative-sequence errors (impedances, taps,
     vector groups) remain fully visible. Otherwise the phase-frame entries are
     compared, with a note.
+
+    ``dY_zero_line_rel`` is the zero-sequence metric without the transformers:
+    the entries of the zero-sequence rows and columns (couplings included)
+    except those whose two buses are both transformer terminals, i.e. every
+    entry a transformer's zero-sequence model contributes to. It needs the
+    transformer buses of at least one side (``NamedAdmittance.transformer_buses``)
+    and is ``None`` otherwise, or when no such entry exists.
     """
     ref_matrix, ref_nodes, _ = _drop_disconnected(reference.matrix, reference.nodes)
     cand_matrix, cand_nodes, _ = _drop_disconnected(candidate.matrix, candidate.nodes)
@@ -243,10 +255,27 @@ def compare_admittance(reference: NamedAdmittance, candidate: NamedAdmittance, *
     shunt_i = int(np.argmax(shunt_pn)) if shunt_pn.size else 0
     shared["dY_shunt_rel"] = float(shunt_pn.max()) if shunt_pn.size else 0.0
     shared["shunt_argmax"] = labels[pn_rows[shunt_i]] if shunt_pn.size else None
+    zero_line, zero_line_note = _zero_line_metric(s_ref, s_cand, labels, ~positive_negative,
+                                                  reference.transformer_buses, candidate.transformer_buses)
     return AdmittanceComparison(**pn, **shared, comparison_frame="sequence", dY_zero_rel=zero["dY_rel"],
                                 dY_phase_rel=node_metrics["dY_rel"],
                                 frame_note="positive/negative sequence compared; zero sequence reported "
-                                           "as dY_zero_rel (not gating)")
+                                           "as dY_zero_rel (not gating)",
+                                dY_zero_line_rel=zero_line, zero_line_note=zero_line_note)
+
+
+def _zero_line_metric(s_ref: np.ndarray, s_cand: np.ndarray, labels: list[str], zero_mask: np.ndarray,
+                      ref_transformers: frozenset[str] | None,
+                      cand_transformers: frozenset[str] | None) -> tuple[float | None, str | None]:
+    """dY_zero_line_rel over the zero-sequence entries that no transformer contributes to."""
+    if ref_transformers is None and cand_transformers is None:
+        return None, "transformer buses unknown on both sides"
+    transformers = (ref_transformers or frozenset()) | (cand_transformers or frozenset())
+    at_transformer = np.array([label.rpartition(".")[0] in transformers for label in labels])
+    mask = zero_mask & ~(at_transformer[:, None] & at_transformer[None, :])
+    if not mask.any():
+        return None, "no zero-sequence entry without a transformer at both ends"
+    return _entry_metrics(s_ref, s_cand, labels, mask)["dY_rel"], None
 
 
 __all__ = ["AdmittanceComparison", "KronReductionError", "compare_admittance", "kron_reduce", "Y_FLOOR_FRACTION"]

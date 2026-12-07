@@ -24,7 +24,7 @@ from powermodelconverter.validation.tolerances import route_class_tolerances
 PASS = "pass"
 FAIL = "fail"
 NA = "n/a"
-GATING_CHECKS = ("dS", "dV", "dS_br", "dY", "dY_shunt")
+GATING_CHECKS = ("dS", "dV", "dS_br", "dY", "dY_shunt", "dY_zero_line")
 
 
 @dataclass(slots=True)
@@ -86,24 +86,28 @@ def branch_flow_check(reference: ToolState, candidate: ToolState, route_class: s
 
 
 def admittance_checks(reference: ToolState, candidate: ToolState, route_class: str) -> list[CheckOutcome]:
-    """The Y-bus entry check (dY) and the effective-shunt check (dY_shunt) from one comparison.
+    """The Y-bus entry check (dY), the effective-shunt check (dY_shunt) and the
+    zero-sequence check without transformers (dY_zero_line) from one comparison.
 
     dY_rel is relative per entry, and diagonal entries are dominated by series
     admittances, so shunt errors (line charging, shunts, magnetising branches)
     hardly move it; dY_shunt compares the row sums of the reduced matrix.
     """
     tolerances = route_class_tolerances(route_class)
-    tol, tol_shunt = tolerances["tau_Yrel"], tolerances["tau_Yshunt"]
+    tol, tol_shunt, tol_zero = tolerances["tau_Yrel"], tolerances["tau_Yshunt"], tolerances["tau_Yzero"]
+
+    def not_applicable(reason: str) -> list[CheckOutcome]:
+        return [CheckOutcome("dY", None, tol, NA, reason), CheckOutcome("dY_shunt", None, tol_shunt, NA, reason),
+                CheckOutcome("dY_zero_line", None, tol_zero, NA, reason)]
+
     for side in (reference, candidate):
         if side.admittance is None:
-            reason = side.na_reasons.get("admittance", f"{side.source}: admittance matrix not extracted")
-            return [CheckOutcome("dY", None, tol, NA, reason), CheckOutcome("dY_shunt", None, tol_shunt, NA, reason)]
+            return not_applicable(side.na_reasons.get("admittance", f"{side.source}: admittance matrix not extracted"))
     try:
         sequence = reference.admittance.frame == "phase" and candidate.admittance.frame == "phase"
         comparison = compare_admittance(reference.admittance, candidate.admittance, sequence=sequence)
     except KronReductionError as exc:
-        reason = f"Kron reduction not possible: {exc}"
-        return [CheckOutcome("dY", None, tol, NA, reason), CheckOutcome("dY_shunt", None, tol_shunt, NA, reason)]
+        return not_applicable(f"Kron reduction not possible: {exc}")
     details = {
         **comparison.as_dict(),
         "reference_transformer_model": reference.admittance.transformer_model,
@@ -117,7 +121,17 @@ def admittance_checks(reference: ToolState, candidate: ToolState, route_class: s
         entries = _judge("dY", comparison.dY_rel, tol, details)
     shunt = _judge("dY_shunt", comparison.dY_shunt_rel, tol_shunt,
                    {"dY_shunt_argmax": comparison.shunt_argmax, "n_common_nodes": comparison.n_common_nodes})
-    return [entries, shunt]
+    return [entries, shunt, zero_line_check(comparison, tol_zero)]
+
+
+def zero_line_check(comparison: Any, tolerance: float | None) -> CheckOutcome:
+    """dY_zero_line: n/a outside the sequence comparison or without a line-only zero-sequence entry."""
+    if comparison.comparison_frame != "sequence":
+        return CheckOutcome("dY_zero_line", None, tolerance, NA, "no zero sequence compared (balanced frame or "
+                            "bus without all three phases)")
+    if comparison.dY_zero_line_rel is None:
+        return CheckOutcome("dY_zero_line", None, tolerance, NA, comparison.zero_line_note)
+    return _judge("dY_zero_line", comparison.dY_zero_line_rel, tolerance, {"dY_zero_rel": comparison.dY_zero_rel})
 
 
 def admittance_check(reference: ToolState, candidate: ToolState, route_class: str) -> CheckOutcome:
@@ -162,6 +176,7 @@ __all__ = [
     "PASS",
     "admittance_check",
     "admittance_checks",
+    "zero_line_check",
     "branch_flow_check",
     "certificate_fields",
     "existing_checks",

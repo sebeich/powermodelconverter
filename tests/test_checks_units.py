@@ -100,6 +100,27 @@ def test_route_class_tolerances_merge_existing_and_new_entries():
         route_class_tolerances("no_such_class")
 
 
+def test_zero_sequence_tolerance_and_reported_bounds_cover_every_route_class():
+    from powermodelconverter.validation.tolerances import (
+        REPORTED_DATA_DRIVEN_BOUNDS,
+        ZERO_SEQUENCE_TOLERANCES,
+        reported_bounds,
+    )
+
+    assert set(ZERO_SEQUENCE_TOLERANCES) == set(REPORTED_DATA_DRIVEN_BOUNDS) == set(ROUTE_CLASS_TOLERANCES)
+    for route_class in ROUTE_CLASS_TOLERANCES:
+        assert route_class_tolerances(route_class)["tau_Yzero"] == ZERO_SEQUENCE_TOLERANCES[route_class]["tau_Yzero"]
+        bounds = reported_bounds(route_class)
+        assert set(bounds) == {"slack_mva", "voltage_pu"}
+        bounds["slack_mva"] = -1.0  # a copy: the frozen table is untouched
+        assert REPORTED_DATA_DRIVEN_BOUNDS[route_class]["slack_mva"] != -1.0
+        for key, value in REPORTED_DATA_DRIVEN_BOUNDS[route_class].items():
+            # reported bounds are never looser than the gating ones
+            assert value is None or value <= ROUTE_CLASS_TOLERANCES[route_class][key]
+    for balanced in ("balanced", "opendss_balanced"):
+        assert ZERO_SEQUENCE_TOLERANCES[balanced]["tau_Yzero"] is None  # no zero sequence
+
+
 # --------------------------------------------------------------------------- certificate
 
 
@@ -164,7 +185,7 @@ def test_admittance_check_reports_missing_side_structure_and_no_common_node():
 def test_run_new_checks_gate_and_certificate_fields():
     y = matrix_state("a", [[1]], ["x"])
     outcomes = cert.run_new_checks(y, y, "balanced")
-    assert [o.name for o in outcomes] == ["dS_br", "dY", "dY_shunt"]
+    assert [o.name for o in outcomes] == ["dS_br", "dY", "dY_shunt", "dY_zero_line"]
     failing = [cert.CheckOutcome("dS", 1.0, 0.5, cert.FAIL), cert.CheckOutcome("dV", 0.0, 1.0, cert.PASS),
                cert.CheckOutcome("dY", None, None, cert.NA, "r"), cert.CheckOutcome("other", 9.0, 1.0, cert.FAIL)]
     decision = cert.gate(failing)
@@ -349,11 +370,12 @@ def test_admittance_check_uses_the_sequence_frame_for_phase_matrices():
 def test_admittance_checks_report_entries_and_shunts_together():
     y = matrix_state("a", [[2, -1], [-1, 2]], ["x", "y"])
     shunted = matrix_state("b", [[2.1, -1], [-1, 2]], ["x", "y"])
-    dy, dy_shunt = cert.admittance_checks(y, shunted, "balanced")
-    assert (dy.name, dy_shunt.name) == ("dY", "dY_shunt")
+    dy, dy_shunt, dy_zero = cert.admittance_checks(y, shunted, "balanced")
+    assert (dy.name, dy_shunt.name, dy_zero.name) == ("dY", "dY_shunt", "dY_zero_line")
+    assert dy_zero.status == cert.NA and "no zero sequence compared" in dy_zero.na_reason
     assert dy_shunt.value == pytest.approx(0.1 / 1.0) and dy_shunt.details["dY_shunt_argmax"] == "x"
     missing = cert.admittance_checks(y, ToolState("c"), "balanced")
-    assert [o.status for o in missing] == [cert.NA, cert.NA]
+    assert [o.status for o in missing] == [cert.NA, cert.NA, cert.NA]
     assert cert.admittance_check(y, shunted, "balanced").name == "dY"
 
 
@@ -414,3 +436,80 @@ def test_closest_pairing_greedy_beyond_seven():
     cand = [flow("x", ("a", "b"), "a", complex(8 - i)) for i in range(9)]
     pairs = _closest_pairing(ref, cand)
     assert all(r.s_mva == c.s_mva for r, c in pairs)
+
+
+# --------------------------------------------------------------------------- zero sequence without transformers
+
+
+def _sequence_branch(y0, y1):
+    from powermodelconverter.checks.admittance import _A, _A_INV
+
+    return _A @ np.diag([y0, y1, y1]) @ _A_INV
+
+
+def _chain(trafo_y0, line_y0, transformer_buses=None):
+    """s --transformer-- p --line-- q in the phase frame (positive sequence fixed)."""
+    t, l = _sequence_branch(trafo_y0, 5 - 20j), _sequence_branch(line_y0, 2 - 4j)
+    z = np.zeros((3, 3), dtype=complex)
+    matrix = np.block([[t, -t, z], [-t, t + l, -l], [z, -l, l]])
+    nodes = [f"{bus}.{phase}" for bus in "spq" for phase in "abc"]
+    return NamedAdmittance(sp.csc_matrix(matrix), nodes, "phase", "x", transformer_buses=transformer_buses)
+
+
+def test_named_admittance_normalises_transformer_buses():
+    assert _chain(1, 1, transformer_buses={" S ", "P"}).transformer_buses == frozenset({"s", "p"})
+    assert _chain(1, 1).transformer_buses is None
+
+
+def test_zero_line_metric_leaves_out_entries_between_transformer_terminals():
+    known = {"s", "p"}
+    reference = _chain(1 - 3j, 0.5 - 2j, known)
+    trafo_only = compare_admittance(reference, _chain(0.2 - 1j, 0.5 - 2j), sequence=True)
+    assert trafo_only.dY_zero_rel > 0.1 and trafo_only.dY_zero_line_rel == pytest.approx(0.0, abs=1e-12)
+    assert trafo_only.dY_rel < 1e-12  # positive/negative sequence untouched
+    line = compare_admittance(reference, _chain(1 - 3j, 0.6 - 2j), sequence=True)
+    assert line.dY_zero_line_rel == pytest.approx(abs(0.1) / abs(0.5 - 2j), rel=1e-9)
+    assert line.as_dict()["dY_zero_line_rel"] == line.dY_zero_line_rel
+    # the candidate's transformer buses are enough
+    assert compare_admittance(_chain(1 - 3j, 0.5 - 2j), _chain(1 - 3j, 0.6 - 2j, known),
+                              sequence=True).dY_zero_line_rel > 0
+
+
+def test_zero_line_metric_is_none_without_transformer_buses_or_line_entries():
+    unknown = compare_admittance(_chain(1 - 3j, 0.5 - 2j), _chain(1 - 3j, 0.6 - 2j), sequence=True)
+    assert unknown.dY_zero_line_rel is None and "unknown" in unknown.zero_line_note
+    everywhere = {"s", "p", "q"}
+    none_left = compare_admittance(_chain(1 - 3j, 0.5 - 2j, everywhere), _chain(1 - 3j, 0.6 - 2j), sequence=True)
+    assert none_left.dY_zero_line_rel is None and "no zero-sequence entry" in none_left.zero_line_note
+
+
+def test_zero_line_check_statuses():
+    reference = ToolState("a", admittance=_chain(1 - 3j, 0.5 - 2j, {"s", "p"}))
+    changed = ToolState("b", admittance=_chain(1 - 3j, 0.6 - 2j))
+    comparison = compare_admittance(reference.admittance, changed.admittance, sequence=True)
+    assert cert.zero_line_check(comparison, 1e-3).status == cert.FAIL
+    assert cert.zero_line_check(comparison, 1.0).status == cert.PASS
+    assert cert.zero_line_check(comparison, None).na_reason == "tolerance not calibrated yet"
+    no_line = compare_admittance(_chain(1 - 3j, 0.5 - 2j), _chain(1 - 3j, 0.5 - 2j), sequence=True)
+    assert cert.zero_line_check(no_line, 1.0).status == cert.NA
+    outcomes = cert.admittance_checks(reference, changed, "unbalanced_pmd")
+    assert outcomes[2].name == "dY_zero_line" and outcomes[2].value > 0
+    assert outcomes[2].details["dY_zero_rel"] == comparison.dY_zero_rel
+    assert "dY_zero_line" in cert.GATING_CHECKS
+
+
+def test_second_freeze_values():
+    """Set once from the second calibration (tag tolerances-frozen-2); changing them invalidates later results."""
+    from powermodelconverter.validation.tolerances import REPORTED_DATA_DRIVEN_BOUNDS as r
+    from powermodelconverter.validation.tolerances import ZERO_SEQUENCE_TOLERANCES as z
+
+    assert {k: v["tau_Yzero"] for k, v in z.items()} == {
+        "balanced": None, "unbalanced_pp": 1e-10, "unbalanced_pmd": 1e-10, "opendss_balanced": None,
+        "opendss_unbalanced": 1e-10}
+    assert r == {
+        "balanced": {"slack_mva": 1e-4, "voltage_pu": 1e-3},
+        "unbalanced_pp": {"slack_mva": 1e-8, "voltage_pu": 1e-8},
+        "unbalanced_pmd": {"slack_mva": 5e-4, "voltage_pu": 5e-3},
+        "opendss_balanced": {"slack_mva": 5e-4, "voltage_pu": 5e-4},
+        "opendss_unbalanced": {"slack_mva": 5e-4, "voltage_pu": 1.6e-3},
+    }

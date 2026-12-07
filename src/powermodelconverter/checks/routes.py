@@ -209,7 +209,7 @@ def attach(
         outcomes += run_new_checks(reference, candidate, check_class or route_class)
     except Exception as exc:  # noqa: BLE001
         reason = f"check evaluation failed: {type(exc).__name__}: {exc}"[:400]
-        outcomes += [CheckOutcome(name, None, None, NA, reason) for name in ("dS_br", "dY", "dY_shunt")]
+        outcomes += [CheckOutcome(name, None, None, NA, reason) for name in ("dS_br", "dY", "dY_shunt", "dY_zero_line")]
     fields = certificate_fields(outcomes, route_class, check_class)
     fields["schema"] = CHECKS_SCHEMA_VERSION
     fields["reference_side"] = reference.source

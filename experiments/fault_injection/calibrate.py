@@ -51,11 +51,12 @@ METRICS: dict[str, tuple[str, str | None, str]] = {
     "dY_diag_rel": ("dY", "dY_diag_rel", "-"),
     "dY_offdiag_rel": ("dY", "dY_offdiag_rel", "-"),
     "dY_shunt_rel": ("dY_shunt", None, "-"),
+    "dY_zero_line_rel": ("dY_zero_line", None, "-"),
 }
 # Metrics that get a tolerance (the gating set) and the tolerance key they set.
 TOLERANCE_KEYS = {"dS": "slack_mva", "dV": "voltage_pu", "dS_br": "tau_Sbr", "dY_rel": "tau_Yrel",
-                  "dY_shunt_rel": "tau_Yshunt"}
-NEW_METRICS = ("dS_br", "dY_rel", "dY_shunt_rel")
+                  "dY_shunt_rel": "tau_Yshunt", "dY_zero_line_rel": "tau_Yzero"}
+NEW_METRICS = ("dS_br", "dY_rel", "dY_shunt_rel", "dY_zero_line_rel")
 RETROSPECTIVE_METRICS = ("dS", "dV")
 
 # ---------------------------------------------------------------------------

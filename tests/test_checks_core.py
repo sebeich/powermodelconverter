@@ -193,6 +193,7 @@ def test_phase_frame_ybus_decomposes_back_to_the_balanced_positive_sequence():
     net = unbalanced_branch_loads()
     pp.runpp_3ph(net, numba=False)
     y_abc = admittance_3ph(net)
+    assert y_abc.transformer_buses == frozenset({"usrc", "ub1"})
     y1 = admittance_balanced(net)
     # Positive-sequence block of each bus pair equals the balanced Y-bus entry.
     for i, bus_i in enumerate(["usrc", "ub1", "ub2"]):

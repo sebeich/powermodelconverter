@@ -81,10 +81,15 @@ class NamedAdmittance:
     source: str
     transformer_model: str | None = None
     notes: list[str] = field(default_factory=list)
+    # Buses at a transformer terminal (normalised names); None when the extractor
+    # does not know them. Used to separate transformer entries in the zero sequence.
+    transformer_buses: frozenset[str] | None = None
 
     def __post_init__(self) -> None:
         self.matrix = sp.csc_matrix(self.matrix, dtype=np.complex128)
         self.nodes = [normalize_name(node) for node in self.nodes]
+        if self.transformer_buses is not None:
+            self.transformer_buses = frozenset(normalize_name(bus) for bus in self.transformer_buses)
         if self.matrix.shape != (len(self.nodes), len(self.nodes)):
             raise ValueError(
                 f"admittance matrix shape {self.matrix.shape} does not match {len(self.nodes)} node names"

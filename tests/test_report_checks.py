@@ -123,3 +123,56 @@ def test_parallel_core_routes_equal_sequential(report, tmp_path, monkeypatch):
                  key, (r.checks or {}).get("checks", {}).get("dY", {}).get("value")) for r, key, _ in rows]
     assert comparable(sequential) == comparable(parallel)
     assert sequential[0][1] is not None and sequential[2][1] is None  # one diagnostic per (case, source)
+
+
+def test_multi_op_helpers_scale_the_source_and_run_the_route(report, tmp_path, monkeypatch):
+    from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+
+    monkeypatch.setattr(report, "MULTI_OP_ENABLED", True)
+    case = CanonicalCase.from_pandapower(case_id="ring", source_format="pandapower", net=ring_4bus())
+    seen = []
+
+    def route(scaled, directory):
+        seen.append((round(float(PandapowerAdapter().to_net(scaled).load.p_mw.sum()), 9), directory.name))
+        return _result(checks=_certificate())
+
+    base_load = float(ring_4bus().load.p_mw.sum())
+    multi = report.hub_multi_op(_result(checks=_certificate()), case, route, tmp_path / "hub")
+    assert sorted(seen) == sorted([(round(0.25 * base_load, 9), "lambda_0.25"), (round(1.25 * base_load, 9), "lambda_1.25")])
+    assert set(multi["per_lambda"]) == {"1.0", "0.25", "1.25"}
+
+    source = tmp_path / "src.txt"
+    source.write_text("1")
+    scaled_files = []
+
+    def scale(src, lam, destination):
+        destination.write_text(str(lam))
+
+    def file_route(path, directory):
+        scaled_files.append(path.read_text())
+        return _result(checks=_certificate())
+
+    def solve(path):
+        if path.read_text() == "1.25":
+            raise RuntimeError("diverged")
+
+    multi = report.file_multi_op(_result(checks=_certificate()), source, scale, file_route, solve, tmp_path / "file")
+    assert scaled_files == ["0.25"]  # 1.25: the source does not converge, so the route is not run
+    assert multi["per_lambda"]["1.25"]["dS"]["na_reason"] == "source side does not converge at this lambda"
+    assert multi["per_lambda"]["0.25"]["dS_br"]["status"] == "pass"
+
+
+def test_multi_op_helpers_are_off_without_the_switch(report, monkeypatch):
+    monkeypatch.setattr(report, "MULTI_OP_ENABLED", False)
+    assert report.multi_op_not_applicable("why") is None
+    assert report.multi_op_record(_result(), lambda lam: None, None) is None
+    monkeypatch.setattr(report, "MULTI_OP_ENABLED", True)
+    na = report.multi_op_not_applicable("no scaling")
+    assert na["na_reason"] == "no scaling" and na["summary"]["dV"]["status"] == "n/a"
+
+
+def test_validation_record_accepts_a_multi_op_callable(report):
+    record = report.validation_record(case_id="c", source_tool="pandapower", export_tool="pandapower",
+                                      model_type="balanced", result=_result(checks=_certificate()), notes="",
+                                      multi_op=lambda result: {"from": result.case_id})
+    assert record.multi_op == {"from": "c"}

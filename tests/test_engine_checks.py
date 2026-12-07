@@ -34,7 +34,7 @@ def _ring_case():
 def _assert_certificate(result, route_class, reference_side, candidate_side):
     checks = result.checks
     assert checks["route_class"] == route_class
-    assert set(checks["checks"]) == {"dS", "dV", "dS_br", "dY", "dY_shunt"}
+    assert set(checks["checks"]) == {"dS", "dV", "dS_br", "dY", "dY_shunt", "dY_zero_line"}
     assert checks["reference_side"] == reference_side and checks["candidate_side"] == candidate_side
     assert result.passed in (True, False)  # the existing verdict is still computed
     return checks["checks"]

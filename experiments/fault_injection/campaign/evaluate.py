@@ -5,6 +5,9 @@ Check sets:
     C1  dV                    C5  C2 + several operating points (dS, dV at lambda 0.25, 1.25)
     C2  dS or dV              C6  all: C2 + branch flows + Y-bus + several operating points
     C3  C2 + branch flows (dS_br, unmatched branches)
+    C7  C6 + zero sequence without transformers (dY_zero_line_rel, second freeze)
+    C2t, C7t  C2 and C7 with the data-driven slack/voltage bounds instead of the
+              gating ones (``tolerances.REPORTED_DATA_DRIVEN_BOUNDS``; reported only)
 
 A mutant that does not converge where the reference does is detected by every
 set (``detected_by_divergence``). Tolerances are read from
@@ -24,7 +27,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
 
-CHECK_SETS = ("C0", "C1", "C2", "C3", "C4", "C5", "C6")
+CHECK_SETS = ("C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C2t", "C7t")
 BALANCED_CLASSES = ("balanced", "opendss_balanced")
 UNBALANCED_CLASSES = ("unbalanced_pp", "unbalanced_pmd", "opendss_unbalanced")
 MDD_CLASSES = ("D01", "D02", "D03", "D04", "D05", "D05b", "D06", "D14", "D15", "D15u", "D16", "D16s", "D23")
@@ -53,7 +56,7 @@ def _exceeds(value: Any, tolerance: float | None) -> bool:
 def ratios(row: dict[str, Any], tol: dict[str, float | None]) -> dict[str, float]:
     """value / tolerance of every metric that has both."""
     pairs = {"dS": "slack_mva", "dV": "voltage_pu", "dS_br": "tau_Sbr", "dY_rel": "tau_Yrel",
-             "dY_shunt_rel": "tau_Yshunt", "dS_l025": "slack_mva", "dV_l025": "voltage_pu",
+             "dY_shunt_rel": "tau_Yshunt", "dY_zero_line_rel": "tau_Yzero", "dS_l025": "slack_mva", "dV_l025": "voltage_pu",
              "dS_l125": "slack_mva", "dV_l125": "voltage_pu", "dSbr_l025": "tau_Sbr", "dSbr_l125": "tau_Sbr"}
     out = {}
     for metric, key in pairs.items():
@@ -63,10 +66,21 @@ def ratios(row: dict[str, Any], tol: dict[str, float | None]) -> dict[str, float
     return out
 
 
-def detections(row: dict[str, Any], tol: dict[str, float | None]) -> dict[str, bool]:
-    """Which check sets detect the mutant at the given tolerances."""
+def detections(row: dict[str, Any], tol: dict[str, Any]) -> dict[str, bool]:
+    """Which check sets detect the mutant at the given tolerances.
+
+    ``tol["tight"]`` (optional): the reported data-driven slack/voltage bounds for
+    C2t and C7t; without them (or where one is None) the gating bound is used.
+    """
     if _flag(row.get("detected_by_divergence")):
         return {name: True for name in CHECK_SETS}
+    base = _base_detections(row, tol)
+    tight = {key: value for key, value in (tol.get("tight") or {}).items() if value is not None}
+    tightened = _base_detections(row, {**tol, **tight})
+    return {**base, "C2t": tightened["C2"], "C7t": tightened["C7"]}
+
+
+def _base_detections(row: dict[str, Any], tol: dict[str, Any]) -> dict[str, bool]:
     c0 = _exceeds(row.get("dS"), tol["slack_mva"])
     c1 = _exceeds(row.get("dV"), tol["voltage_pu"])
     c2 = c0 or c1
@@ -77,8 +91,10 @@ def detections(row: dict[str, Any], tol: dict[str, float | None]) -> dict[str, b
                  for t in ("l025", "l125"))
              or _flag(row.get("diverged_l025")) or _flag(row.get("diverged_l125")))
     multi_flows = any(_exceeds(row.get(f"dSbr_{t}"), tol["tau_Sbr"]) for t in ("l025", "l125"))
+    zero = _exceeds(row.get("dY_zero_line_rel"), tol.get("tau_Yzero"))
+    c6 = c2 or flows or admittance or multi or multi_flows
     return {"C0": c0, "C1": c1, "C2": c2, "C3": c2 or flows, "C4": c2 or admittance, "C5": c2 or multi,
-            "C6": c2 or flows or admittance or multi or multi_flows}
+            "C6": c6, "C7": c6 or zero}
 
 
 def route_classes(row: dict[str, Any]) -> tuple[str, ...]:
@@ -180,7 +196,11 @@ def write(rows: list[dict[str, Any]], path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from powermodelconverter.validation.tolerances import ROUTE_CLASS_TOLERANCES, route_class_tolerances
+    from powermodelconverter.validation.tolerances import (
+        ROUTE_CLASS_TOLERANCES,
+        reported_bounds,
+        route_class_tolerances,
+    )
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--mutants", type=Path, required=True)
@@ -188,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     with args.mutants.open() as handle:
         rows = list(csv.DictReader(handle))
-    tolerances = {name: route_class_tolerances(name) for name in ROUTE_CLASS_TOLERANCES}
+    tolerances = {name: {**route_class_tolerances(name), "tight": reported_bounds(name)}
+                  for name in ROUTE_CLASS_TOLERANCES}
     summary_rows, mdd_rows, undetected = summarise(rows, tolerances)
     write(summary_rows, args.out / "detection_summary.csv")
     write(mdd_rows, args.out / "mdd.csv")

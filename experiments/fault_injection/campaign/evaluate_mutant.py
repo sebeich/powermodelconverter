@@ -249,7 +249,8 @@ def compare_points(reference: OperatingPoint, mutant: OperatingPoint, *, admitta
                                             sequence=reference.state.admittance.frame == "phase")
             row.update(dY_rel=comparison.dY_rel, dY_abs=comparison.dY_abs, n_struct=comparison.n_struct,
                        dY_diag_rel=comparison.dY_diag_rel, dY_offdiag_rel=comparison.dY_offdiag_rel,
-                       dY_shunt_rel=comparison.dY_shunt_rel, dY_zero_rel=comparison.dY_zero_rel)
+                       dY_shunt_rel=comparison.dY_shunt_rel, dY_zero_rel=comparison.dY_zero_rel,
+                       dY_zero_line_rel=comparison.dY_zero_line_rel)
         except KronReductionError as exc:
             row.update(dY_rel=None, dY_note=f"Kron reduction not possible: {exc}"[:200])
     return row

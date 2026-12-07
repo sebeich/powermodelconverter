@@ -47,7 +47,7 @@ for path in (REPO_ROOT / "src", REPO_ROOT):
 
 EARLY_DEFECTS = "9b209ae"
 PRE_FIX = "a2922b9"
-CHECKS = ("dS", "dV", "dS_br", "dY", "dY_shunt")
+CHECKS = ("dS", "dV", "dS_br", "dY", "dY_shunt", "dY_zero_line")
 OPENDSS_CASES = REPO_ROOT / "validation_cases/native/opendss"
 GIT = ["git", "-c", f"safe.directory={REPO_ROOT}"]
 

@@ -132,7 +132,7 @@ def test_attach_writes_the_certificate():
                            hub_base_mva=2.0)
     checks = result.checks
     assert checks["route_class"] == "unbalanced_pp" and checks["schema"] == routes.CHECKS_SCHEMA_VERSION
-    assert set(checks["checks"]) == {"dS", "dV", "dS_br", "dY", "dY_shunt"}
+    assert set(checks["checks"]) == {"dS", "dV", "dS_br", "dY", "dY_shunt", "dY_zero_line"}
     assert checks["check_class"] == "unbalanced_pp"
     assert checks["checks"]["dS_br"]["value"] == 0.0 and checks["checks"]["dY"]["value"] == 0.0
     assert checks["reference_side"] == "t" and checks["gate"]["passed"] is True
@@ -155,7 +155,7 @@ def test_attach_without_states_and_with_a_failing_check(monkeypatch):
 
 def test_not_wired_reports_the_reason_on_both_new_checks():
     result = routes.not_wired(_result(), route_class="balanced", reason="no extractor")
-    for name in ("dS_br", "dY", "dY_shunt"):
+    for name in ("dS_br", "dY", "dY_shunt", "dY_zero_line"):
         assert result.checks["checks"][name]["status"] == NA
         assert result.checks["checks"][name]["na_reason"] == "no extractor"
 

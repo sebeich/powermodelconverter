@@ -124,8 +124,11 @@ def opendss_state(
     rows: list[int] = []
     cols: list[int] = []
     values: list[complex] = []
+    transformer_buses: set[str] = set()
     for cls, name in _pd_elements(dss):
         terminals = _element_terminals(dss)
+        if _ELEMENT_TYPES.get(cls) == "transformer":
+            transformer_buses.update(bus for bus, _ in terminals)
         keys = [None if node == 0 else _node_key(bus, node) for bus, conductors in terminals for node in conductors]
         yprim = _complex(dss.CktElement.YPrim())
         size = int(round(np.sqrt(yprim.size)))
@@ -179,7 +182,8 @@ def opendss_state(
             f"S -> pu with V_LN base and S_base/3 = {hub_base_mva / 3.0:.6g} MVA")
     if frame == "phase":
         state.admittance = NamedAdmittance(matrix=sp.csc_matrix(y_pu), nodes=names, frame="phase",
-                                           source="opendss", transformer_model="native", notes=[note])
+                                           source="opendss", transformer_model="native", notes=[note],
+                                           transformer_buses=frozenset(transformer_buses))
         return state
 
     per_bus: dict[str, set[str]] = defaultdict(set)

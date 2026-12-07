@@ -264,12 +264,26 @@ def admittance_3ph(net: Any) -> NamedAdmittance:
         source="pandapower",
         transformer_model="t",
         notes=["pandapower runpp_3ph sequence Ybus -> phase frame; external-grid source impedance removed"],
+        transformer_buses=transformer_buses(net),
     )
+
+
+def transformer_buses(net: Any) -> frozenset[str]:
+    """Names of the buses at a terminal of an in-service two- or three-winding transformer."""
+    names: set[str] = set()
+    for table, columns in (("trafo", ("hv_bus", "lv_bus")), ("trafo3w", ("hv_bus", "mv_bus", "lv_bus"))):
+        frame = net[table] if table in net else None
+        if frame is None or frame.empty:
+            continue
+        for _, row in frame[frame.in_service.astype(bool)].iterrows():
+            names.update(bus_name(net, int(row[column])) for column in columns)
+    return frozenset(names)
 
 
 __all__ = [
     "admittance_3ph",
     "MAGNETISING_AT_LV",
+    "transformer_buses",
     "admittance_balanced",
     "branch_flows_3ph",
     "branch_flows_balanced",

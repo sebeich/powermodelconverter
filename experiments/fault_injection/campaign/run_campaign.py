@@ -36,7 +36,7 @@ ROW_COLUMNS = [
     "element_name", "magnitude", "seed", "in_scope", "equivalent", "operationally_relevant", "ref_converged",
     "mut_converged", "detected_by_divergence", "dS", "dV", "n_voltage_points", "dS_br", "dS_br_rel", "dP_loss",
     "n_branch_points", "n_unmatched", "dY_rel", "dY_abs", "n_struct", "dY_diag_rel", "dY_offdiag_rel",
-    "dY_shunt_rel", "dY_zero_rel", "dS_l025", "dV_l025", "dSbr_l025", "dS_l125", "dV_l125", "dSbr_l125",
+    "dY_shunt_rel", "dY_zero_rel", "dY_zero_line_rel", "dS_l025", "dV_l025", "dSbr_l025", "dS_l125", "dV_l125", "dSbr_l125",
     "lambda_l025", "lambda_l125", "diverged_l025", "diverged_l125", "reference_edit", "status", "note",
     "runtime_s",
 ]

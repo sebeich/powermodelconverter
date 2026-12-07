@@ -36,6 +36,7 @@ from powermodelconverter.validation.diagnostics import diagnose_case, summarize_
 from powermodelconverter.validation.cgmes_sv import validate_against_sv_profile
 from powermodelconverter.validation.matpower_native import validate_against_matpower
 from powermodelconverter.checks import multi_op as multi_op_checks
+from powermodelconverter.checks.native_scaling import scale_dss_file, scale_matpower_file, scale_pypsa_file
 from powermodelconverter.checks import routes as checks_routes
 from powermodelconverter.validation.powerflow import ValidationResult, ValidationService
 
@@ -232,6 +233,7 @@ def main() -> None:
                 export_tool="pandapower",
                 model_type="balanced",
                 result=self_validate_balanced(matpower_case, pandapower, validator),
+                multi_op=lambda r: file_multi_op(r, Path(matpower_case.source_path), scale_matpower_file, lambda path, d: self_validate_balanced(MatpowerImportAdapter().import_case(path), pandapower, validator), matpower_source_converges, tmpdir / "mo_case9_matpower"),
                 notes="Official MATPOWER case9 imported through pandapower converter.",
             )
         )
@@ -242,6 +244,7 @@ def main() -> None:
                 export_tool="powermodels",
                 model_type="balanced",
                 result=validate_powermodels(matpower_case, pandapower, validator, tmpdir),
+                multi_op=lambda r: hub_multi_op(r, matpower_case, lambda c, d: validate_powermodels(c, pandapower, validator, d), tmpdir / "mo_case9_powermodels"),
                 notes="Balanced export validated with Julia PowerModels AC power flow.",
             )
         )
@@ -263,6 +266,7 @@ def main() -> None:
                     export_tool="pandapower",
                     model_type="balanced",
                     result=self_validate_balanced(native_matpower_case, pandapower, validator),
+                    multi_op=lambda r: file_multi_op(r, Path(native_matpower_case.source_path), scale_matpower_file, lambda path, d: self_validate_balanced(MatpowerImportAdapter().import_case(path), pandapower, validator), matpower_source_converges, tmpdir / f"mo_{case_id}_matpower"),
                     notes=(
                         f"Representative MATPOWER-native {case_id} case imported from the bundled PowerModels "
                         "package test corpus and validated against deterministic pandapower AC power flow."
@@ -289,6 +293,7 @@ def main() -> None:
                         reference_voltages=pypower_reference.voltages,
                         reference_state_note="no PYPOWER extractor for branch flows and Y-bus",
                     ),
+                    multi_op=multi_op_not_applicable("the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"),
                     notes=(
                         "DTU7K connected-network PYPOWER source execution, defaulting to subnet 26, "
                         "validated against the source-side solved operating point after import into pandapower."
@@ -324,6 +329,7 @@ def main() -> None:
                         reference_voltages=pypower_reference_27.voltages,
                         reference_state_note="no PYPOWER extractor for branch flows and Y-bus",
                     ),
+                    multi_op=multi_op_not_applicable("the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"),
                     notes=(
                         "DTU7K connected-network PYPOWER source execution for subnet 27 "
                         "validated against the source-side solved operating point after import into pandapower."
@@ -356,6 +362,7 @@ def main() -> None:
                 export_tool="pandapower",
                 model_type="balanced",
                 result=self_validate_balanced(cgmes_case, pandapower, validator),
+                multi_op=multi_op_not_applicable("a CGMES source carries one solved state (SV profile); it has no load scaling"),
                 notes="Official pandapower SmallGrid CGMES sample imported through pandapower's native CGMES loader.",
             )
         )
@@ -366,6 +373,7 @@ def main() -> None:
                 export_tool="powermodels",
                 model_type="balanced",
                 result=validate_powermodels(cgmes_case, pandapower, validator, tmpdir),
+                multi_op=lambda r: hub_multi_op(r, cgmes_case, lambda c, d: validate_powermodels(c, pandapower, validator, d), tmpdir / "mo_cgmes_powermodels"),
                 notes="Official CGMES sample exported onward to PowerModels and validated with Julia AC power flow.",
             )
         )
@@ -383,6 +391,7 @@ def main() -> None:
                 export_tool="pandapower",
                 model_type="balanced_subset",
                 result=opendss_pp_result,
+                multi_op=lambda r: file_multi_op(r, opendss_source, scale_dss_file, lambda path, d: validator.validate_opendss_roundtrip(opendss_adapter.import_case(path), opendss_adapter.solve_source_case(path)), opendss_adapter.solve_source_case, tmpdir / "mo_minimal_radial_pandapower"),
                 notes="Validated against OpenDSS source slack power and bus voltages for the currently supported subset.",
             )
         )
@@ -393,6 +402,7 @@ def main() -> None:
                 export_tool="powermodels",
                 model_type="balanced_subset",
                 result=validate_powermodels(opendss_case, pandapower, validator, tmpdir),
+                multi_op=lambda r: hub_multi_op(r, opendss_case, lambda c, d: validate_powermodels(c, pandapower, validator, d), tmpdir / "mo_minimal_radial_powermodels"),
                 notes="Balanced-equivalent export validated with Julia PowerModels AC power flow.",
             )
         )
@@ -413,6 +423,7 @@ def main() -> None:
                     validator,
                     tmpdir,
                 ),
+                multi_op=lambda r: hub_multi_op(r, opendss_as_pandapower_case, lambda c, d: validate_opendss_from_pandapower(c, validator, d), tmpdir / "mo_minimal_radial_pp_opendss"),
                 notes="Balanced pandapower re-import of the OpenDSS starter feeder exported back to OpenDSS and validated against pandapower AC power flow.",
             )
         )
@@ -430,6 +441,7 @@ def main() -> None:
                     validator,
                     tmpdir,
                 ),
+                multi_op=lambda r: hub_multi_op(r, cgmes_subset_case, lambda c, d: validate_cgmes_from_pandapower(c, cgmes_export, cgmes_import, validator, d), tmpdir / "mo_cgmes_subset"),
                 notes="Transformer-free balanced pandapower subset exported to CGMES and validated by native pandapower CGMES re-import.",
             )
         )
@@ -452,6 +464,7 @@ def main() -> None:
                     opendss_unbalanced_case,
                     opendss_unbalanced_reference,
                 ),
+                multi_op=lambda r: file_multi_op(r, opendss_unbalanced_source, scale_dss_file, lambda path, d: validator.validate_opendss_unbalanced_roundtrip(opendss_adapter.import_case(path), opendss_adapter.solve_source_case(path)), opendss_adapter.solve_source_case, tmpdir / "mo_minimal_unbalanced_pandapower"),
                 notes="Unbalanced OpenDSS starter feeder validated against source node voltages with pandapower runpp_3ph.",
             )
         )
@@ -467,6 +480,7 @@ def main() -> None:
                     validator,
                     tmpdir,
                 ),
+                multi_op=lambda r: file_multi_op(r, opendss_unbalanced_source, scale_dss_file, lambda path, d: validate_powermodelsdistribution(opendss_adapter.import_case(path), opendss_adapter.solve_source_case(path), validator, d), opendss_adapter.solve_source_case, tmpdir / "mo_minimal_unbalanced_pmd"),
                 notes="Unbalanced OpenDSS starter feeder exported to PowerModelsDistribution and validated against source node voltages.",
             )
         )
@@ -484,6 +498,7 @@ def main() -> None:
                 export_tool="pandapower",
                 model_type="balanced",
                 result=self_validate_balanced(pp_balanced_case, pandapower, validator),
+                multi_op=lambda r: hub_multi_op(r, pp_balanced_case, lambda c, d: self_validate_balanced(c, pandapower, validator), tmpdir / "mo_case9pp_pandapower"),
                 notes="Pandapower JSON re-import generated from the validated MATPOWER case9 route.",
             )
         )
@@ -494,6 +509,7 @@ def main() -> None:
                 export_tool="powermodels",
                 model_type="balanced",
                 result=validate_powermodels(pp_balanced_case, pandapower, validator, tmpdir),
+                multi_op=lambda r: hub_multi_op(r, pp_balanced_case, lambda c, d: validate_powermodels(c, pandapower, validator, d), tmpdir / "mo_case9pp_powermodels"),
                 notes="Balanced pandapower JSON export validated with Julia PowerModels AC power flow.",
             )
         )
@@ -504,6 +520,7 @@ def main() -> None:
                 export_tool="pypsa",
                 model_type="balanced",
                 result=validate_pypsa_export(pp_balanced_case, validator, pypsa, tmpdir),
+                multi_op=lambda r: hub_multi_op(r, pp_balanced_case, lambda c, d: validate_pypsa_export(c, validator, pypsa, d), tmpdir / "mo_case9pp_pypsa"),
                 notes="Balanced line-based pandapower model exported to PyPSA NetCDF and validated against pandapower AC power flow.",
             )
         )
@@ -523,6 +540,7 @@ def main() -> None:
                     reference_voltages=pypsa_reference.voltages,
                     reference_state=pypsa_reference.check_state,
                 ),
+                multi_op=lambda r: file_multi_op(r, pypsa_path, scale_pypsa_file, lambda path, d: validate_pypsa_source(path, pypsa, validator), pypsa.solve_network_file, tmpdir / "mo_case9_pypsa_source"),
                 notes="PyPSA NetCDF re-import validated against PyPSA AC power flow and converted back through pandapower for the current line-based balanced subset.",
             )
         )
@@ -541,6 +559,7 @@ def main() -> None:
                 export_tool="pandapower",
                 model_type="unbalanced_3ph",
                 result=validator.validate_pandapower_unbalanced_roundtrip(pp_unbalanced_case),
+                multi_op=lambda r: hub_multi_op(r, pp_unbalanced_case, lambda c, d: validator.validate_pandapower_unbalanced_roundtrip(c), tmpdir / "mo_eulv_pandapower", three_phase=True),
                 notes="Native pandapower 3-phase roundtrip validated with runpp_3ph.",
             )
         )
@@ -555,6 +574,7 @@ def main() -> None:
                     validator,
                     tmpdir,
                 ),
+                multi_op=lambda r: hub_multi_op(r, pp_unbalanced_case, lambda c, d: validate_opendss_from_pandapower(c, validator, d), tmpdir / "mo_eulv_opendss", three_phase=True),
                 notes="Native pandapower 3-phase model exported to OpenDSS and validated against runpp_3ph node voltages.",
             )
         )
@@ -570,6 +590,7 @@ def main() -> None:
                     validator,
                     tmpdir,
                 ),
+                multi_op=lambda r: hub_multi_op(r, pp_unbalanced_case, lambda c, d: validate_powermodelsdistribution_from_pandapower(c, pandapower, validator, d), tmpdir / "mo_eulv_pmd", three_phase=True),
                 notes="Native pandapower 3-phase model exported to PowerModelsDistribution and validated against runpp_3ph node voltages.",
             )
         )
@@ -605,6 +626,7 @@ def main() -> None:
                     export_tool=export_tool,
                     model_type="unbalanced_3ph" if source_case.is_unbalanced else "balanced_subset",
                     result=validator_fn(source_case, source_reference, validator, tmpdir),
+                    multi_op=lambda r, fn=validator_fn, src=source, tag=f"{sample_name}_{export_tool}": file_multi_op(r, src, scale_dss_file, lambda path, d: fn(opendss_adapter.import_case(path), opendss_adapter.solve_source_case(path), validator, d), opendss_adapter.solve_source_case, tmpdir / f"mo_{tag}"),
                     notes=notes,
                 )
             )
@@ -661,6 +683,7 @@ def main() -> None:
                     result=validator_fn(case, pandapower, validator, tmpdir)
                     if validator_fn is validate_powermodels
                     else validator_fn(case, validator, pypsa, tmpdir),
+                    multi_op=lambda r, fn=validator_fn, base=case: hub_multi_op(r, base, lambda c, d: fn(c, pandapower, validator, d) if fn is validate_powermodels else fn(c, validator, pypsa, d), tmpdir / f"mo_{base.case_id}_{export_tool}"),
                     notes=notes,
                 )
             )
@@ -698,6 +721,7 @@ def main() -> None:
                         reference_voltages=native_reference.voltages,
                         reference_state=native_reference.check_state,
                     ),
+                    multi_op=lambda r, tag=case_id: file_multi_op(r, tmpdir / f"{tag}.nc", scale_pypsa_file, lambda path, d: validate_pypsa_source(path, pypsa, validator), pypsa.solve_network_file, tmpdir / f"mo_{tag}"),
                     notes=notes,
                 )
             )
@@ -714,6 +738,7 @@ def main() -> None:
                     export_tool="pandapower",
                     model_type="balanced",
                     result=self_validate_balanced(case, pandapower, validator),
+                    multi_op=lambda r: file_multi_op(r, Path(case.source_path), scale_matpower_file, lambda path, d: self_validate_balanced(MatpowerImportAdapter().import_case(path), pandapower, validator), matpower_source_converges, tmpdir / f"mo_{case_id}_pmjl"),
                     notes=(
                         f"pm.jl package-native MATPOWER {case_id} imported into pandapower "
                         "and validated against deterministic pandapower AC power flow."
@@ -736,6 +761,7 @@ def main() -> None:
                         export_tool="powermodels",
                         model_type="balanced",
                         result=pm_result,
+                        multi_op=lambda r: hub_multi_op(r, _pm_case, lambda c, d: validate_powermodels(c, pandapower, validator, d), tmpdir / f"mo_{pm_case_id}_pmjl_powermodels"),
                         notes=(
                             f"pm.jl package-native MATPOWER {pm_case_id} imported to canonical, exported back to "
                             "PowerModels JSON, and validated with Julia PowerModels AC power flow."
@@ -758,6 +784,7 @@ def main() -> None:
                         export_tool="powersystems",
                         model_type="balanced",
                         result=ps_result,
+                        multi_op=lambda r: hub_multi_op(r, ps_case, lambda c, d: safe_validate_powersystems(c, validator, d), tmpdir / f"mo_{ps_case_id}_powersystems"),
                         notes=(
                             f"MATPOWER {ps_case_id} imported to canonical, exported through the PowerSystems.jl route, "
                             "and validated with PowerFlows AC power flow."
@@ -774,6 +801,7 @@ def main() -> None:
                         export_tool="pandapower",
                         model_type="balanced",
                         result=self_validate_balanced(second_case, pandapower, validator),
+                        multi_op=lambda r: file_multi_op(r, Path(second_case.source_path), scale_matpower_file, lambda path, d: self_validate_balanced(MatpowerImportAdapter().import_case(path), pandapower, validator), matpower_source_converges, tmpdir / f"mo_{second_case_id}_pmjl"),
                         notes=(
                             f"Additional pm.jl package-native MATPOWER {second_case_id} imported into "
                             "pandapower and validated against deterministic pandapower AC power flow."
@@ -889,7 +917,7 @@ MULTI_OP_ENABLED = os.environ.get("PMC_MULTI_OP", "0") == "1"
 
 def _lambda_dir(tmpdir: Path, lam: float) -> Path:
     path = tmpdir / f"lambda_{lam:g}"
-    path.mkdir(exist_ok=True)
+    path.mkdir(parents=True, exist_ok=True)
     return path
 
 
@@ -908,6 +936,61 @@ def run_multi_op(result: ValidationResult, run_at: Any, core_case: CanonicalCase
         return True
 
     return multi_op_checks.evaluate(result, run_at, source_converges=source_converges)
+
+
+def multi_op_record(result: ValidationResult, run_at: Any, source_converges: Any) -> dict[str, Any] | None:
+    """Several operating points for any route (PMC_MULTI_OP=1): run_at(lam) runs the route on the scaled source."""
+    if not MULTI_OP_ENABLED:
+        return None
+    return multi_op_checks.evaluate(result, run_at, source_converges=source_converges)
+
+
+def multi_op_not_applicable(reason: str) -> dict[str, Any] | None:
+    return multi_op_checks.not_applicable(reason) if MULTI_OP_ENABLED else None
+
+
+def hub_multi_op(result: ValidationResult, case: CanonicalCase, route: Any, directory: Path, *,
+                 three_phase: bool = False) -> dict[str, Any] | None:
+    """A route whose source is a pmc-built case (pandapower net or imported canonical case): the case is
+    scaled before the route runs again; route(case, directory) -> ValidationResult."""
+    def at(lam: float) -> ValidationResult:
+        return route(multi_op_checks.scale_case(case, lam), _lambda_dir(directory, lam))
+
+    def source_converges(lam: float) -> bool:
+        adapter = PandapowerAdapter()
+        (adapter.run_power_flow_3ph if three_phase else adapter.run_power_flow)(multi_op_checks.scale_case(case, lam))
+        return True
+
+    return multi_op_record(result, at, source_converges)
+
+
+def file_multi_op(result: ValidationResult, source: Path, scale: Any, route: Any, solve_source: Any,
+                  directory: Path) -> dict[str, Any] | None:
+    """A route whose source is a file in another tool's format: the file is scaled in that format
+    (scale(source, lam, destination)), then route(scaled_file, directory) runs the whole route on it.
+    The source converges at lam if solve_source(scaled_file) returns without error."""
+    def scaled(lam: float) -> Path:
+        lam_dir = _lambda_dir(directory, lam)
+        destination = lam_dir / Path(source).name
+        if not destination.exists():
+            scale(source, lam, destination)
+        return destination
+
+    def at(lam: float) -> ValidationResult:
+        return route(scaled(lam), _lambda_dir(directory, lam))
+
+    def source_converges(lam: float) -> bool:
+        solve_source(scaled(lam))
+        return True
+
+    return multi_op_record(result, at, source_converges)
+
+
+def matpower_source_converges(path: Path) -> None:
+    from powermodelconverter.validation.matpower_native import solve_matpower_reference
+
+    if not solve_matpower_reference(path).get("success"):
+        raise RuntimeError("MATPOWER runpf did not converge")
 
 
 def self_validate_balanced(case: Any, pandapower: PandapowerAdapter, validator: ValidationService) -> ValidationResult:
@@ -1531,6 +1614,19 @@ def _reference_voltages_with_reimported_keys(
     return remapped
 
 
+def validate_pypsa_source(path: Path, pypsa_adapter: PypsaAdapter, validator: ValidationService) -> ValidationResult:
+    """A PyPSA NetCDF source imported into pandapower and compared with PyPSA's own AC power flow."""
+    case = PypsaImportAdapter().import_case(path)
+    reference = pypsa_adapter.solve_network_file(path)
+    return validator.validate_against_pandapower(
+        case,
+        reference_slack_p_mw=reference.slack_p_mw,
+        reference_slack_q_mvar=reference.slack_q_mvar,
+        reference_voltages=reference.voltages,
+        reference_state=reference.check_state,
+    )
+
+
 def build_pypsa_origin_case(
     case_id: str,
     builder: Any,
@@ -1596,8 +1692,11 @@ def validation_record(
     model_type: str,
     result: ValidationResult,
     notes: str,
-    multi_op: dict[str, Any] | None = None,
+    multi_op: Any = None,
 ) -> RouteRecord:
+    """multi_op: the certificate's multi_op field, or a callable that computes it from ``result``."""
+    if callable(multi_op):
+        multi_op = multi_op(result)
     compared_points = result.details.get("compared_buses", result.details.get("compared_nodes"))
     checks = getattr(result, "checks", None) or {
         "gate": None,
@@ -1806,22 +1905,24 @@ def check_cell(record: RouteRecord, name: str) -> tuple[str, str]:
 def render_checks_table(records: list[RouteRecord]) -> list[str]:
     lines = [
         "dS_br: max per-terminal branch-flow deviation (MVA). dY: max relative deviation of the Kron-reduced Y-bus. "
+        "dY_zero_line: zero-sequence entries without a transformer at both ends (phase-frame routes). "
         "`n/a` is shown with its reason and is never counted as a pass. A tolerance of `None` means not calibrated yet.",
         "",
-        "| Source | Export | Case | dS_br (MVA) | dS_br status | branch points | dY_rel | dY status | n_struct | dY_shunt_rel | dY_shunt status |",
-        "| --- | --- | --- | ---: | --- | ---: | ---: | --- | ---: | ---: | --- |",
+        "| Source | Export | Case | dS_br (MVA) | dS_br status | branch points | dY_rel | dY status | n_struct | dY_shunt_rel | dY_shunt status | dY_zero_line_rel | dY_zero_line status |",
+        "| --- | --- | --- | ---: | --- | ---: | ---: | --- | ---: | ---: | --- | ---: | --- |",
     ]
     for record in records:
         checks = (record.checks or {}).get("checks") or {}
         sbr_value, sbr_status = check_cell(record, "dS_br")
         y_value, y_status = check_cell(record, "dY")
         shunt_value, shunt_status = check_cell(record, "dY_shunt")
+        zero_value, zero_status = check_cell(record, "dY_zero_line")
         sbr_details = (checks.get("dS_br") or {}).get("details") or {}
         y_details = (checks.get("dY") or {}).get("details") or {}
         lines.append(
             f"| {record.source_tool} | {record.export_tool} | {record.case_id} | {sbr_value} | {sbr_status} | "
             f"{sbr_details.get('n_branch_points', '-')} | {y_value} | {y_status} | "
-            f"{y_details.get('n_struct', '-')} | {shunt_value} | {shunt_status} |"
+            f"{y_details.get('n_struct', '-')} | {shunt_value} | {shunt_status} | {zero_value} | {zero_status} |"
         )
     return lines
 

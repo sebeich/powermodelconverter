@@ -21,7 +21,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-CHECK_NAMES = ("dS", "dV", "dS_br", "dY", "dY_shunt")
+CHECK_NAMES = ("dS", "dV", "dS_br", "dY", "dY_shunt", "dY_zero_line")
 DETAIL_FIELDS = {
     "dS_br": ("dS_br_rel", "dP_loss", "n_branch_points", "n_unmatched_reference", "n_unmatched_candidate"),
     "dY": ("dY_abs", "dY_diag_rel", "dY_offdiag_rel", "n_struct", "n_common_nodes", "dY_argmax", "dY_shunt_rel",

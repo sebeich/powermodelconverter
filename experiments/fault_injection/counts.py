@@ -24,7 +24,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-GATING = ("dS", "dV", "dS_br", "dY", "dY_shunt")
+GATING = ("dS", "dV", "dS_br", "dY", "dY_shunt", "dY_zero_line")
 
 
 def _key(record: dict[str, Any]) -> tuple[str, str, str, str]:

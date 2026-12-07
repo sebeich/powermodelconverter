@@ -199,7 +199,8 @@ def test_detections_by_check_set():
     from experiments.fault_injection.campaign.evaluate import detections
 
     only_y = detections(_row(dY_rel=1e-6), TOL)
-    assert only_y == {"C0": False, "C1": False, "C2": False, "C3": False, "C4": True, "C5": False, "C6": True}
+    assert only_y == {"C0": False, "C1": False, "C2": False, "C3": False, "C4": True, "C5": False, "C6": True,
+                      "C7": True, "C2t": False, "C7t": True}
     only_flows = detections(_row(dS_br=1e-3), TOL)
     assert only_flows["C3"] and not only_flows["C4"] and only_flows["C6"]
     unmatched = detections(_row(n_unmatched=1), TOL)
@@ -305,3 +306,18 @@ def test_campaign_output_is_deterministic(tmp_path):
     assert any(r["scope"] == "S" for r in first)
     assert first == second
     rc._reference.cache_clear()
+
+
+def test_detections_zero_sequence_and_reported_bounds():
+    from experiments.fault_injection.campaign.evaluate import detections
+
+    tol = {**TOL, "tau_Yzero": 1e-9, "tight": {"slack_mva": 1e-5, "voltage_pu": None}}
+    zero = detections(_row(dY_zero_line_rel=1e-6), tol)
+    assert zero["C7"] and zero["C7t"] and not zero["C6"]
+    small_slack = detections(_row(dS=1e-4), tol)  # below the gating bound, above the reported one
+    assert not small_slack["C2"] and small_slack["C2t"] and small_slack["C7t"] and not small_slack["C7"]
+    # a None reported bound falls back to the gating bound
+    assert detections(_row(dV=2e-3), tol)["C2t"]
+    assert not detections(_row(dV=1e-5), tol)["C2t"]
+    # without tau_Yzero the zero-sequence metric does not count
+    assert not detections(_row(dY_zero_line_rel=1.0), TOL)["C7"]

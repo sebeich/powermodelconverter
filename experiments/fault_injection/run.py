@@ -39,10 +39,15 @@ EXPERIMENTS = {
     "tolerance-study": "OpenDSS / PowerModelsDistribution tolerance investigation",
     "attributes": "attribute round-trip matrix",
     "counts": "inventory counts",
+    "native-reference": "native cross-reference of the unbalanced export routes (OpenDSS vs PMD without the hub)",
 }
 
 
-FREEZE_TAG = "tolerances-frozen"
+# The first freeze fixed the branch-flow and Y-bus tolerances; the second added
+# the zero-sequence tolerance and the reported data-driven bounds without
+# changing any earlier value. Both are fixed on the unmutated inventory.
+FIRST_FREEZE_TAG = "tolerances-frozen"
+FREEZE_TAG = "tolerances-frozen-2"
 TOLERANCE_FILE = "src/powermodelconverter/validation/tolerances.py"
 
 
@@ -60,6 +65,10 @@ def freeze_problem(repo: Path = REPO_ROOT) -> str | None:
         return f"git tag {FREEZE_TAG} does not exist: calibrate and freeze the tolerances first"
     if subprocess.run(git + ["merge-base", "--is-ancestor", FREEZE_TAG, "HEAD"]).returncode != 0:
         return f"HEAD does not contain {FREEZE_TAG}"
+    first = subprocess.run(git + ["tag", "--list", FIRST_FREEZE_TAG], capture_output=True, text=True).stdout.split()
+    if FIRST_FREEZE_TAG not in first or subprocess.run(
+            git + ["merge-base", "--is-ancestor", FIRST_FREEZE_TAG, FREEZE_TAG]).returncode != 0:
+        return f"{FREEZE_TAG} does not contain {FIRST_FREEZE_TAG}"
     changed = subprocess.run(git + ["diff", "--name-only", FREEZE_TAG, "--", TOLERANCE_FILE],
                              capture_output=True, text=True).stdout.strip()
     if changed:
@@ -174,6 +183,14 @@ def main(argv: list[str] | None = None, *, results_dir: Path = RESULTS_DIR) -> i
         out_dir = results_dir / "counts"
         status = counts(["--out", str(out_dir), *rest])
         _stamp(out_dir, "counts", {"arguments": rest})
+        return status
+
+    if args.experiment == "native-reference":
+        from experiments.fault_injection.native_reference import main as native_reference
+
+        out_dir = results_dir / "native_reference"
+        status = native_reference(["--out", str(out_dir), *rest])
+        _stamp(out_dir, "native-reference", {"arguments": rest})
         return status
 
     print(f"experiment {args.experiment} ({EXPERIMENTS[args.experiment]}) is not implemented yet", file=sys.stderr)

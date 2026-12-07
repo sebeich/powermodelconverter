@@ -159,4 +159,13 @@ def evaluate(
     return {"lambdas": list(LAMBDAS), "per_lambda": per_lambda, "summary": summary}
 
 
-__all__ = ["LAMBDAS", "MULTI_OP_CHECKS", "SCALED_LAMBDAS", "evaluate", "scale_case", "scale_net"]
+def not_applicable(reason: str) -> dict[str, Any]:
+    """The certificate's ``multi_op`` field for a route whose source cannot be scaled, with the reason."""
+    na = {name: {"status": NA, "value": None, "ratio": None, "na_reason": reason} for name in MULTI_OP_CHECKS}
+    return {"lambdas": list(LAMBDAS), "per_lambda": {}, "na_reason": reason,
+            "summary": {name: {"max_ratio": None, "max_value": None, "status": NA, "n_lambda_na": len(LAMBDAS)}
+                        for name in MULTI_OP_CHECKS},
+            "per_check_na": na}
+
+
+__all__ = ["LAMBDAS", "MULTI_OP_CHECKS", "SCALED_LAMBDAS", "evaluate", "not_applicable", "scale_case", "scale_net"]

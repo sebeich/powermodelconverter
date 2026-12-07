@@ -330,6 +330,8 @@ def test_freeze_problem_on_a_scratch_repository(tmp_path):
     git("commit", "-qm", "x")
     assert "does not exist" in run.freeze_problem(tmp_path)
     git("tag", run.FREEZE_TAG)
+    assert f"does not contain {run.FIRST_FREEZE_TAG}" in run.freeze_problem(tmp_path)
+    git("tag", run.FIRST_FREEZE_TAG)
     assert run.freeze_problem(tmp_path) is None
     tolerance.write_text("A = 2\n")
     git("commit", "-qam", "retune")
