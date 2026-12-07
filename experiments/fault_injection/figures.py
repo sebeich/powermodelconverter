@@ -4,10 +4,11 @@
 
 Writes PDF and PNG files:
 
-- ``detection_heatmap``: detection rate per defect class and route class,
-  existing checks (C2: slack and voltage) next to all checks (C6);
+- ``detection_heatmap``: detection rate per defect class and route class for
+  the existing checks (C2: slack and voltage), with branch flows, Y-bus and
+  several operating points (C6), and with the zero-sequence check (C7);
 - ``detection_vs_magnitude``: detection rate of single-element mutants against
-  the distance |m - 1| of the multiplicative magnitude, C2 and C6, per route class;
+  the distance |m - 1| of the multiplicative magnitude, C2, C6 and C7, per route class;
 - ``tolerance_sweep``: detection rate (top) and false-positive rate on the
   passing inventory (bottom) against the common tolerance scale s;
 - ``residual_margins``: every passing inventory record's metric divided by the
@@ -38,7 +39,10 @@ SEQUENTIAL = ("#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", 
 TEXT, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
 METRICS = (("dS", "slack_mva", "route_class"), ("dV", "voltage_pu", "route_class"),
            ("dS_br", "tau_Sbr", "check_class"), ("dY_rel", "tau_Yrel", "check_class"),
-           ("dY_shunt_rel", "tau_Yshunt", "check_class"))
+           ("dY_shunt_rel", "tau_Yshunt", "check_class"), ("dY_zero_line_rel", "tau_Yzero", "check_class"))
+HEATMAP_PANELS = (("C2", "slack and voltage (C2)"), ("C6", "+ branch flows, Y-bus, op. points (C6)"),
+                  ("C7", "+ zero sequence (C7)"))
+CURVE_SETS = ("C2", "C6", "C7")
 
 
 def _read(path: Path) -> list[dict[str, Any]]:
@@ -91,8 +95,8 @@ def detection_heatmap(summary: list[dict[str, Any]], out: Path) -> list[Path]:
     table = heatmap_table(summary)
     classes = sorted({k[0] for k in table}, key=lambda c: (int("".join(ch for ch in c if ch.isdigit())), c))
     cmap = LinearSegmentedColormap.from_list("seq", SEQUENTIAL)
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 0.22 * len(classes) + 1.2), sharey=True)
-    for ax, check_set, title in zip(axes, ("C2", "C6"), ("existing checks (C2)", "all checks (C6)")):
+    fig, axes = plt.subplots(1, len(HEATMAP_PANELS), figsize=(9.8, 0.22 * len(classes) + 1.2), sharey=True)
+    for ax, (check_set, title) in zip(axes, HEATMAP_PANELS):
         ax.grid(False)
         for i, defect in enumerate(classes):
             for j, route_class in enumerate(ROUTE_CLASSES):
@@ -134,7 +138,7 @@ def magnitude_curves(mutants: list[dict[str, Any]], tolerances: dict[str, dict[s
             continue
         for route_class in route_classes(row):
             hits = detections(row, tolerances[route_class])
-            for check_set in ("C2", "C6"):
+            for check_set in CURVE_SETS:
                 cell = curves[route_class][check_set][round(distance, 6)]
                 cell[0] += int(hits[check_set])
                 cell[1] += 1
@@ -147,7 +151,8 @@ def detection_vs_magnitude(mutants, tolerances, out: Path) -> list[Path]:
     curves = magnitude_curves(mutants, tolerances)
     fig, axes = plt.subplots(1, len(ROUTE_CLASSES), figsize=(9.0, 2.2), sharey=True)
     for ax, route_class in zip(axes, ROUTE_CLASSES):
-        for k, (check_set, label) in enumerate((("C2", "C2"), ("C6", "C6"))):
+        for k, check_set in enumerate(CURVE_SETS):
+            label = check_set
             points = sorted(curves[route_class][check_set].items())
             if not points:
                 continue
@@ -253,6 +258,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=REPO_ROOT / "results/study")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--residuals", type=Path, default=None,
+                        help="inventory_residuals.csv of the calibration (default: <results>/calibration_current/)")
     args = parser.parse_args(argv)
     out = args.out or args.results / "figures"
     _style(plt)
@@ -261,13 +268,14 @@ def main(argv: list[str] | None = None) -> int:
     mutants = _read(args.results / "campaign/mutants.csv")
     written += detection_vs_magnitude(mutants, tolerances, out)
     written += tolerance_sweep(_read(args.results / "sweep/tolerance_sweep.csv"), out)
-    written += residual_margins(_read(args.results / "calibration_current/inventory_residuals.csv"), tolerances, out)
+    residuals = args.residuals or args.results / "calibration_current/inventory_residuals.csv"
+    written += residual_margins(_read(residuals), tolerances, out)
     for path in written:
         print(path)
     return 0
 
 
-__all__ = ["heatmap_table", "magnitude_curves", "residual_ratios"]
+__all__ = ["CURVE_SETS", "HEATMAP_PANELS", "heatmap_table", "magnitude_curves", "residual_ratios"]
 
 if __name__ == "__main__":
     raise SystemExit(main())
