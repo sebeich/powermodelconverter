@@ -11,9 +11,6 @@ __pycache__/
 *.nc
 .idea/
 .vscode/
-.codex
-.codex/
-.claude/
 .env.ding0
 .env*.local
 
@@ -57,7 +54,6 @@ src/powermodelconverter/data/exports/*.pandapower_all_islands/
 # Legacy generated sample derivatives.
 src/powermodelconverter/data/samples/**/*.pypsa.nc
 src/powermodelconverter/data/samples/**/*.pandapower-split.json
-
 
 # Experiment outputs stay local.
 results/study/*
