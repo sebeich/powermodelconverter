@@ -26,7 +26,6 @@ from powermodelconverter.importers.pandapower_json import PandapowerImportAdapte
 from powermodelconverter.exporters.powermodels_distribution import PowerModelsDistributionAdapter
 from powermodelconverter.importers.powermodels_distribution import PowerModelsDistributionImportAdapter
 from powermodelconverter.exporters.powersystems import PowerSystemsExportAdapter
-from powermodelconverter.importers.pypower import PypowerImportAdapter
 from powermodelconverter.importers.pypsa import PypsaAdapter
 from powermodelconverter.importers.pypsa import PypsaImportAdapter
 from powermodelconverter.core.capabilities import capability_rows
@@ -273,82 +272,6 @@ def main() -> None:
                     notes=(
                         f"Representative MATPOWER-native {case_id} case imported from the bundled PowerModels "
                         "package test corpus and validated against deterministic pandapower AC power flow."
-                    ),
-                )
-            )
-
-        # PYPOWER: DTU 7k-bus connected network (case builder in validation_cases, data from dtu-adn in input/)
-        pypower_source = REPO_ROOT / "validation_cases/native/pypower/DTU7K.py"
-        pypower_adapter = PypowerImportAdapter()
-        try:
-            pypower_reference = pypower_adapter.solve_source_case(pypower_source)
-            pypower_case = diagnose(pypower_adapter.import_case(pypower_source), "pypower")
-            records.append(
-                validation_record(
-                    case_id=pypower_case.case_id,
-                    source_tool="pypower",
-                    export_tool="pandapower",
-                    model_type="balanced",
-                    result=validator.validate_against_pandapower(
-                        pypower_case,
-                        reference_slack_p_mw=pypower_reference.slack_p_mw,
-                        reference_slack_q_mvar=pypower_reference.slack_q_mvar,
-                        reference_voltages=pypower_reference.voltages,
-                        reference_state_note="no PYPOWER extractor for branch flows and Y-bus",
-                    ),
-                    multi_op=multi_op_not_applicable("the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"),
-                    notes=(
-                        "DTU7K connected-network PYPOWER source execution, defaulting to subnet 26, "
-                        "validated against the source-side solved operating point after import into pandapower."
-                    ),
-                )
-            )
-        except Exception as exc:
-            records.append(
-                unsupported_record(
-                    case_id="DTU7K_26",
-                    source_tool="pypower",
-                    export_tool="pandapower",
-                    model_type="balanced",
-                    notes=(
-                        "Skipped strict bilateral validation for DTU7K subnet 26 because one side did not converge: "
-                        f"{exc}."
-                    ),
-                )
-            )
-        try:
-            pypower_reference_27 = pypower_adapter.solve_source_case(f"{pypower_source}::27")
-            pypower_case_27 = pypower_adapter.import_case(f"{pypower_source}::27")
-            records.append(
-                validation_record(
-                    case_id=pypower_case_27.case_id,
-                    source_tool="pypower",
-                    export_tool="pandapower",
-                    model_type="balanced",
-                    result=validator.validate_against_pandapower(
-                        pypower_case_27,
-                        reference_slack_p_mw=pypower_reference_27.slack_p_mw,
-                        reference_slack_q_mvar=pypower_reference_27.slack_q_mvar,
-                        reference_voltages=pypower_reference_27.voltages,
-                        reference_state_note="no PYPOWER extractor for branch flows and Y-bus",
-                    ),
-                    multi_op=multi_op_not_applicable("the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"),
-                    notes=(
-                        "DTU7K connected-network PYPOWER source execution for subnet 27 "
-                        "validated against the source-side solved operating point after import into pandapower."
-                    ),
-                )
-            )
-        except Exception as exc:
-            records.append(
-                unsupported_record(
-                    case_id="DTU7K_27",
-                    source_tool="pypower",
-                    export_tool="pandapower",
-                    model_type="balanced",
-                    notes=(
-                        "Skipped strict bilateral validation for DTU7K subnet 27 because one side did not converge: "
-                        f"{exc}."
                     ),
                 )
             )

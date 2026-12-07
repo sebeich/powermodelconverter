@@ -106,16 +106,6 @@ CAPABILITY_MATRIX: dict[str, ToolCapability] = {
         unbalanced_validation=False,
         notes="Balanced AC PyPSA import/export is validated for the current line-based transmission subset against pandapower and PyPSA power flow. Current scope excludes unbalanced networks and does not yet sign off transformer-, shunt-, link-, store-, or storage-unit-heavy PyPSA models.",
     ),
-    "pypower": ToolCapability(
-        tool="pypower",
-        balanced_import=True,
-        balanced_export=False,
-        balanced_validation=True,
-        unbalanced_import=False,
-        unbalanced_export=False,
-        unbalanced_validation=False,
-        notes="Balanced PYPOWER-style Python case import is supported. Validation currently targets static network import into pandapower for the signed-off balanced subset, including transformer branches represented through the imported branch data.",
-    ),
 }
 
 

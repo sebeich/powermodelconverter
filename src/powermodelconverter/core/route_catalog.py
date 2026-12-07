@@ -618,20 +618,6 @@ ROUTE_CATALOG_BY_TARGET = {
             'requires': [],
         },
         {
-            'source_tool': 'pypower',
-            'model_type': 'balanced',
-            'case_id': 'DTU7K_26',
-            'notes': 'DTU 7k-bus active distribution network, 60 kV grid with the 10/0.4 kV subnet 26 attached (public dtu-adn data), solved in PYPOWER and validated after import into pandapower.',
-            'requires': [],
-        },
-        {
-            'source_tool': 'pypower',
-            'model_type': 'balanced',
-            'case_id': 'DTU7K_27',
-            'notes': 'DTU 7k-bus active distribution network, 60 kV grid with the 10/0.4 kV subnet 27 attached (public dtu-adn data), solved in PYPOWER and validated after import into pandapower.',
-            'requires': [],
-        },
-        {
             'source_tool': 'pypsa',
             'model_type': 'balanced',
             'case_id': 'case9_from_matpower.pandapower.pypsa',

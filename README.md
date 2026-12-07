@@ -155,8 +155,6 @@ At a high level:
   validated as an unbalanced backend for the OpenDSS starter feeder routes and the native pandapower `ieee_european_lv_asymmetric` feeder
 - `pandapower_split`
   experimental unbalanced OpenDSS-focused phase-split pandapower export path for advanced workflows
-- `pypower`
-  balanced import and validation for the current signed-off static network subset
 
 ## Conversion Overview
 
@@ -172,7 +170,6 @@ The detailed signed-off route inventory lives in the generated validation report
 | `cgmes` | Yes | Yes | Yes | Export supports lines, transformers, constant-power loads, and one slack source; strict deterministic re-import validation may still show non-zero drift on very large cases |
 | `pypsa` | Yes | Yes | Yes | Signed off for the current line-based AC subset; bus geodata is preserved into pandapower when present |
 | `powermodels` | No | Yes | Yes | Validation/export backend for balanced AC models |
-| `pypower` | Yes | No | Yes | Balanced Python-case import is supported for the signed-off static network subset |
 
 ### Balanced Conversion Matrix
 
@@ -600,7 +597,7 @@ Current limits:
 - PyPSA validation is currently limited to the transmission-style balanced AC subset represented in the generated report. Transformer-, shunt-, link-, store-, and storage-unit-heavy PyPSA models are not claimed as validated.
 - `PowerModels.jl` is used here as a validation backend and package-native reference source, not yet as a general import backend into the canonical layer.
 - `PowerSystems.jl` support currently exists as an advanced CLI path, but it is not claimed as part of the maintained solver-validated route inventory in the generated report.
-- `PowerFactory`, `PSS/E`, and `PSCAD` adapters are not implemented yet. `pypower` now has balanced import plus validation coverage for the current static network subset.
+- `PowerFactory`, `PSS/E`, and `PSCAD` adapters are not implemented yet.
 - The canonical schema is still pandapower-backed rather than a fully neutral multi-phase network model.
 - The generated validation report is the source of truth for what is actually signed off in this branch. If a route is not listed there, it should not be treated as validated.
 

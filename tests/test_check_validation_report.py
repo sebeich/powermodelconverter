@@ -35,7 +35,7 @@ def test_failed_check_gate_is_reported():
 
 
 def test_missing_input_does_not_fail_but_counts_against_minimum():
-    report = {"records": [_record(), _record(status="not_validated", case="dtu")]}
+    report = {"records": [_record(), _record(status="not_validated", case="other")]}
     assert gate.problems(report) == []
     assert gate.problems(report, min_validated=2) == ["only 1 validated records, expected at least 2"]
 
@@ -48,10 +48,10 @@ def test_record_without_certificate_is_not_a_failure():
 
 def test_main_exit_codes(tmp_path, capsys):
     good, bad = tmp_path / "good.json", tmp_path / "bad.json"
-    good.write_text(json.dumps({"records": [_record(), _record(status="not_validated", case="dtu")]}))
+    good.write_text(json.dumps({"records": [_record(), _record(status="not_validated", case="other")]}))
     bad.write_text(json.dumps({"records": [_record(passed=False, failed=["dV"])]}))
     assert gate.main([str(good), "--min-validated", "1"]) == 0
-    assert "not validated: dtu" in capsys.readouterr().out
+    assert "not validated: other" in capsys.readouterr().out
     assert gate.main([str(bad)]) == 1
     assert "check gate" in capsys.readouterr().err
     assert gate.main([str(REPO_ROOT / "docs/validation_report.json")]) in (0, 1)  # parses the shipped report

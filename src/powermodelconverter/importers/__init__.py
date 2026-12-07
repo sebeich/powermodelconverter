@@ -12,7 +12,6 @@ __all__ = [
     "import_powermodels",
     "import_powermodels_distribution",
     "import_powersystems",
-    "import_pypower",
     "import_pypsa",
     "import_simbench",
 ]
@@ -47,10 +46,6 @@ def __getattr__(name: str):
         from .powersystems import import_powersystems
 
         return import_powersystems
-    if name == "import_pypower":
-        from .pypower import import_pypower
-
-        return import_pypower
     if name == "import_pypsa":
         from .pypsa import import_pypsa
 

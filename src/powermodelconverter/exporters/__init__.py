@@ -13,7 +13,6 @@ __all__ = [
     "export_powermodels",
     "export_powermodels_distribution",
     "export_powersystems",
-    "export_pypower",
     "export_pypsa",
 ]
 
@@ -51,10 +50,6 @@ def __getattr__(name: str):
         from .powersystems import export_powersystems
 
         return export_powersystems
-    if name == "export_pypower":
-        from .pypower import export_pypower
-
-        return export_pypower
     if name == "export_pypsa":
         from .pypsa import export_pypsa
 

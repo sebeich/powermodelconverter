@@ -25,7 +25,6 @@ The validation cases now live under `validation_cases/`. The Python package unde
 | `minimal_unbalanced_branch` | OpenDSS | unbalanced | `validation_cases/native/opendss/minimal_unbalanced_branch.dss` |
 | `ieee13_opendss` | OpenDSS | unbalanced | `validation_cases/native/opendss/IEEE13Nodeckt.dss` plus bus XY and line-code files |
 | `ieee_european_lv_asymmetric` | pandapower | unbalanced | `validation_cases/native/pandapower/ieee_european_lv_asymmetric.json` (generated, see below) |
-| `DTU7K_26`, `DTU7K_27` | PYPOWER | balanced | `validation_cases/native/pypower/DTU7K.py` (case builder; the network data come from the public `dtu-adn` package, fetched into `input/`, see the CI workflow) |
 | `pglib_opf_case5_pjm` | MATPOWER/PGLib | balanced | `validation_cases/pglib/source/pglib_opf_case5_pjm.m` |
 | `pglib_opf_case14_ieee` | MATPOWER/PGLib | balanced | `validation_cases/pglib/source/pglib_opf_case14_ieee.m` |
 | `pglib_opf_case30_ieee__api` | MATPOWER/PGLib | balanced | `validation_cases/pglib/source/pglib_opf_case30_ieee__api.m` |

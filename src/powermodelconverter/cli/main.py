@@ -25,7 +25,6 @@ from powermodelconverter.exporters.powermodels_distribution import PowerModelsDi
 from powermodelconverter.importers.powermodels_distribution import PowerModelsDistributionImportAdapter
 from powermodelconverter.exporters.powersystems import PowerSystemsExportAdapter
 from powermodelconverter.importers.powersystems import PowerSystemsImportAdapter
-from powermodelconverter.importers.pypower import PypowerImportAdapter
 from powermodelconverter.importers.pypsa import PypsaAdapter
 from powermodelconverter.importers.pypsa import PypsaImportAdapter
 from powermodelconverter.importers.simbench import SimbenchImportAdapter
@@ -53,7 +52,6 @@ LEGACY_REPORT_SCRIPT = REPO_ROOT / "scripts" / "generate_validation_report.py"
 SOURCE_FORMATS = [
     "matpower",
     "powersystems",
-    "pypower",
     "opendss",
     "simbench",
     "pandapower",
@@ -127,15 +125,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_runtime_arguments(translate)
     return parser
-
-
-DTU7K_CASE = REPO_ROOT / "validation_cases" / "native" / "pypower" / "DTU7K.py"
-
-
-def dtu7k_source(case_id: str) -> str:
-    """PYPOWER source spec for a DTU7K route: ``DTU7K_<subnet>`` selects the subnet, default 26."""
-    match = re.fullmatch(r"DTU7K_(\d+)", str(case_id))
-    return f"{DTU7K_CASE}::{match.group(1) if match else 26}"
 
 
 def add_source_arguments(parser: argparse.ArgumentParser) -> None:
@@ -709,20 +698,6 @@ def load_case_with_reference(
             "backend": "pandapower",
             "reference_net": reference,
         }
-    elif source_format == "pypower":
-        adapter = PypowerImportAdapter()
-        source_reference_snapshot = adapter.solve_source_case(args.source)
-        case = adapter.import_case(args.source)
-        initial_validation = validator.validate_against_pandapower(
-            case,
-            reference_slack_p_mw=source_reference_snapshot.slack_p_mw,
-            reference_slack_q_mvar=source_reference_snapshot.slack_q_mvar,
-            reference_voltages=source_reference_snapshot.voltages,
-        )
-        source_reference = {
-            "backend": "pypower",
-            "snapshot": source_reference_snapshot,
-        }
     elif source_format == "pandapower":
         case = PandapowerImportAdapter().import_case(args.source)
         if case.is_unbalanced:
@@ -828,10 +803,6 @@ def detect_source_format(source: str, requested_format: str | None) -> str:
     suffixes = [suffix.lower() for suffix in source_path.suffixes]
     if suffixes and suffixes[-1] == ".m":
         return "matpower"
-    if suffixes and suffixes[-1] == ".py":
-        text = source_path.read_text()
-        if "pypower" in text.lower():
-            return "pypower"
     if suffixes and suffixes[-1] == ".dss":
         return "opendss"
     if suffixes[-2:] == [".pypsa", ".nc"] or (suffixes and suffixes[-1] in {".nc", ".netcdf", ".h5", ".hdf5"}):
@@ -1151,7 +1122,7 @@ def validate_pandapower_target(
     pandapower: PandapowerAdapter,
     validator: ValidationService,
 ) -> ValidationResult:
-    if source_case.source_format in {"pypsa", "pypower"}:
+    if source_case.source_format == "pypsa":
         return validator.validate_against_pandapower(
             target_case,
             reference_slack_p_mw=source_reference["snapshot"].slack_p_mw,
@@ -1288,8 +1259,6 @@ def resolve_registered_case_source(route: Route) -> str | Path:
         return sample_root / "cgmes"
     if route.source_tool == "pypsa" and case_id in {"case9", "case9_from_matpower.pandapower"}:
         return sample_root / "matpower/case9.pypsa.nc"
-    if route.source_tool == "pypower":
-        return dtu7k_source(case_id)
     if route.source_tool == "simbench":
         return "1-HV-mixed--0-no_sw"
     if route.source_tool == "powersystems":

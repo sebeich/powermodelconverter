@@ -13,7 +13,6 @@ from powermodelconverter.importers.opendss import OpenDSSImportAdapter, _Transfo
 from powermodelconverter.core.pandapower_backend import PandapowerAdapter
 from powermodelconverter.importers.pandapower_json import PandapowerImportAdapter
 from powermodelconverter.exporters.pandapower_split import PandapowerSplitExportAdapter
-from powermodelconverter.importers.pypower import PypowerImportAdapter
 from powermodelconverter.exporters.powersystems import PowerSystemsExportAdapter
 from powermodelconverter.importers.powersystems import PowerSystemsImportAdapter
 from powermodelconverter.importers.pypsa import PypsaAdapter
@@ -24,8 +23,6 @@ from powermodelconverter.validation.powerflow import ValidationService
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DTU_ADN_SOURCE = REPO_ROOT / "input/DTU_ADN.py"
-DTU7K_SOURCE = REPO_ROOT / "validation_cases/native/pypower/DTU7K.py"
 
 
 def test_matpower_import() -> None:
@@ -123,118 +120,6 @@ def test_powersystems_export_writes_matpower_case_file(tmp_path: Path) -> None:
 
     assert exported.suffix == ".m"
     assert len(reimported.table("bus")) == len(source_case.table("bus"))
-
-def test_pypower_import_from_python_case(tmp_path: Path) -> None:
-    source = tmp_path / "case_py.py"
-    source.write_text(
-        "\n".join(
-            [
-                "from numpy import array",
-                "",
-                "def case_py():",
-                "    return {",
-                "        'version': '2',",
-                "        'baseMVA': 100.0,",
-                "        'bus': array([",
-                "            [1, 3, 0, 0, 0, 0, 1, 1.0, 0, 110, 1, 1.1, 0.9],",
-                "            [2, 1, 90, 30, 0, 0, 1, 1.0, 0, 110, 1, 1.1, 0.9],",
-                "        ], dtype=float),",
-                "        'gen': array([",
-                "            [1, 90, 30, 300, -300, 1.0, 100, 1, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],",
-                "        ], dtype=float),",
-                "        'branch': array([",
-                "            [1, 2, 0.01, 0.03, 0.0, 250, 250, 250, 0, 0, 1, -360, 360],",
-                "        ], dtype=float),",
-                "    }",
-                "",
-            ]
-        )
-    )
-
-    adapter = PypowerImportAdapter()
-    case = adapter.import_case(source)
-    snapshot = adapter.solve_source_case(source)
-    result = ValidationService().validate_against_pandapower(
-        case,
-        reference_slack_p_mw=snapshot.slack_p_mw,
-        reference_slack_q_mvar=snapshot.slack_q_mvar,
-        reference_voltages=snapshot.voltages,
-    )
-
-    assert case.source_format == "pypower"
-    assert len(case.table("bus")) == 2
-    assert result.passed is True
-
-
-def test_pypower_dtu_network_only_import_and_validation() -> None:
-    source = DTU_ADN_SOURCE
-    if not source.exists():
-        pytest.skip("input/DTU_ADN.py and input/DTU_ADN/ are not shipped; they come from the dtu-adn package on PyPI (see the CI workflow).")
-
-    adapter = PypowerImportAdapter()
-    case = adapter.import_case(source)
-    snapshot = adapter.solve_source_case(source)
-    result = ValidationService().validate_against_pandapower(
-        case,
-        reference_slack_p_mw=snapshot.slack_p_mw,
-        reference_slack_q_mvar=snapshot.slack_q_mvar,
-        reference_voltages=snapshot.voltages,
-    )
-
-    assert case.source_format == "pypower"
-    assert len(case.table("bus")) == 48
-    assert len(case.table("trafo")) > 0
-    assert result.passed is True
-
-
-def test_pypower_dtu7k_connected_network_default_and_explicit_subnet() -> None:
-    if not DTU_ADN_SOURCE.exists():
-        pytest.skip("input/DTU_ADN.py and input/DTU_ADN/ are not shipped; they come from the dtu-adn package on PyPI (see the CI workflow).")
-
-    adapter = PypowerImportAdapter()
-    validator = ValidationService()
-
-    default_case = adapter.import_case(DTU7K_SOURCE)
-    default_snapshot = adapter.solve_source_case(DTU7K_SOURCE)
-    subnet_26_case = adapter.import_case(f"{DTU7K_SOURCE}::26")
-    subnet_27_case = adapter.import_case(f"{DTU7K_SOURCE}::27")
-    default_result = validator.validate_against_pandapower(
-        default_case,
-        reference_slack_p_mw=default_snapshot.slack_p_mw,
-        reference_slack_q_mvar=default_snapshot.slack_q_mvar,
-        reference_voltages=default_snapshot.voltages,
-    )
-
-    assert default_case.case_id == "DTU7K_26"
-    assert default_case.metadata["pypower_network_id"] == 26
-    assert default_result.passed is True
-    assert len(default_case.table("bus")) == len(subnet_26_case.table("bus"))
-    assert len(default_case.table("trafo")) == len(subnet_26_case.table("trafo"))
-    assert subnet_27_case.metadata["pypower_network_id"] == 27
-    assert len(subnet_27_case.table("bus")) != 0
-
-
-def test_pypower_dtu7k_subnet_27_validates_against_source_snapshot() -> None:
-    if not DTU_ADN_SOURCE.exists():
-        pytest.skip("input/DTU_ADN.py and input/DTU_ADN/ are not shipped; they come from the dtu-adn package on PyPI (see the CI workflow).")
-
-    adapter = PypowerImportAdapter()
-    validator = ValidationService()
-    source = f"{DTU7K_SOURCE}::27"
-
-    case = adapter.import_case(source)
-    snapshot = adapter.solve_source_case(source)
-    result = validator.validate_against_pandapower(
-        case,
-        reference_slack_p_mw=snapshot.slack_p_mw,
-        reference_slack_q_mvar=snapshot.slack_q_mvar,
-        reference_voltages=snapshot.voltages,
-    )
-
-    assert case.case_id == "DTU7K_27"
-    assert result.passed is True
-    assert result.details["compared_buses"] == 195
-
 
 def test_opendss_import_and_validation() -> None:
     source = REPO_ROOT / "validation_cases/native/opendss/minimal_radial.dss"

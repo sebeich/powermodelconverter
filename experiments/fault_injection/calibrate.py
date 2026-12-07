@@ -66,7 +66,7 @@ RETROSPECTIVE_METRICS = ("dS", "dV")
 # base, i.e. MW); OpenDSS Solution.Convergence = 1e-4 (p.u. voltage change);
 # Ipopt tol = 1e-8 (scaled NLP error; PowerModels and PMD call Ipopt.Optimizer
 # without options) on a 100 MVA base; MATPOWER pf.tol = 1e-8 p.u. mismatch on
-# baseMVA = 100; PYPOWER NR tol = 1e-8 p.u.
+# baseMVA = 100.
 #
 # Propagation (a stated approximation, to be confirmed by the authors):
 #   power metrics (dS, dS_br) [MVA] = mismatch tolerance in MVA;
@@ -85,7 +85,6 @@ SOLVER_FLOORS: dict[str, dict[str, float]] = {
     "powermodels": {"power": 1e-6, "voltage": 1e-8},
     "powermodelsdistribution": {"power": 1e-6, "voltage": 1e-8},
     "matpower": {"power": 1e-6, "voltage": 1e-8},
-    "pypower": {"power": 1e-6, "voltage": 1e-8},
     "cgmes": {"power": 1e-8, "voltage": 1e-8},  # solved by pandapower after re-import
 }
 TOOL_ALIASES = {"pm.jl": "matpower", "powersystems.jl": "powermodels", "powersystems": "powermodels",

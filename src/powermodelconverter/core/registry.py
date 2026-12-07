@@ -118,7 +118,6 @@ def _resolve_importer(source_tool: str) -> RouteCallable | None:
         "pandapower": ("powermodelconverter.importers.pandapower_json", "import_pandapower"),
         "powermodelsdistribution": ("powermodelconverter.importers.powermodels_distribution", "import_powermodels_distribution"),
         "powersystems": ("powermodelconverter.importers.powersystems", "import_powersystems"),
-        "pypower": ("powermodelconverter.importers.pypower", "import_pypower"),
         "pypsa": ("powermodelconverter.importers.pypsa", "import_pypsa"),
         "simbench": ("powermodelconverter.importers.simbench", "import_simbench"),
     }.get(source_tool, (None, None))
