@@ -85,6 +85,13 @@ class _TransformerSpec:
     vector_group: str
     i0_percent: float = 0.0
     ppm_antifloat: float = 0.0
+    connections: tuple[str, str] = ("wye", "wye")
+
+
+def antifloat_q_mvar(spec: "_TransformerSpec", connection: str) -> float:
+    """Reactive power of OpenDSS's antifloat admittance of one winding at 1 p.u. (see _create_antifloat_shunts)."""
+    share = 1.0 / 3.0 if connection == "delta" else 0.5
+    return share * spec.ppm_antifloat * 1e-6 * spec.sn_mva
 
 
 class OpenDSSImportAdapter(ImportAdapter):
@@ -434,13 +441,14 @@ class OpenDSSImportAdapter(ImportAdapter):
         OpenDSS connects a small inductive admittance to ground at every winding
         terminal so that no winding floats. Measured on its YPrim (pinned DSS C-API):
         a pure susceptance consuming Q = 0.5 * ppm * 1e-6 * S_rated at 1 p.u. per
-        winding. pandapower has no such element, so it becomes a shunt.
+        wye winding, and two thirds of that per delta winding. pandapower has no
+        such element, so it becomes a shunt.
         """
         if spec.ppm_antifloat <= 0:
             return
-        q_mvar = 0.5 * spec.ppm_antifloat * 1e-6 * spec.sn_mva
-        for side, bus in zip(("hv", "lv"), spec.buses):
-            pp.create_shunt(net, bus=bus_lookup[bus], p_mw=0.0, q_mvar=q_mvar, name=f"{spec.name}_antifloat_{side}")
+        for side, bus, connection in zip(("hv", "lv"), spec.buses, spec.connections):
+            pp.create_shunt(net, bus=bus_lookup[bus], p_mw=0.0, q_mvar=antifloat_q_mvar(spec, connection),
+                            name=f"{spec.name}_antifloat_{side}")
 
     def _reconcile_bus_nominal_voltages(self, net: Any) -> None:
         if not len(net.bus):
@@ -556,6 +564,8 @@ class OpenDSSImportAdapter(ImportAdapter):
                     # core-loss current; pandapower's i0_percent is their magnitude.
                     i0_percent=math.hypot(imag_pct, noloadloss_pct),
                     ppm_antifloat=ppm_antifloat,
+                    connections=(self._normalize_transformer_connection(conn_pri),
+                                 self._normalize_transformer_connection(conn_sec)),
                     tap_pos=float(tap_pos_steps),
                     tap_neutral=0.0,
                     tap_min=float(tap_min),

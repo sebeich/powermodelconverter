@@ -159,6 +159,53 @@ def test_antifloat_capacitance_of_a_source_file_is_imported_as_shunts():
     assert result.checks["checks"]["dY_shunt"]["value"] < 1e-8
 
 
+@pytest.mark.parametrize("connections", [("wye", "wye"), ("delta", "wye"), ("wye", "delta")])
+def test_antifloat_shunts_match_opendss_yprim_for_wye_and_delta_windings(tmp_path, connections):
+    """The imported antifloat shunts equal OpenDSS's own antifloat admittance (2/3 of the wye value on delta)."""
+    import numpy as np
+    import opendssdirect as dss
+
+    from powermodelconverter.core.pandapower_backend import PandapowerAdapter
+    from types import SimpleNamespace
+
+    from powermodelconverter.importers.opendss import antifloat_q_mvar
+
+    def yprim(ppm):
+        dss.Basic.ClearAll()
+        dss.Command("New Circuit.t basekv=0.416 phases=3 bus1=src")
+        dss.Command(f"New Transformer.T phases=3 windings=2 xhl=4 ppm_antifloat={ppm}")
+        dss.Command(f"~ wdg=1 bus=a conn={connections[0]} kv=0.416 kva=800 %r=0.2")
+        dss.Command(f"~ wdg=2 bus=b conn={connections[1]} kv=0.416 kva=800 %r=0.2")
+        dss.Command("Set VoltageBases=[0.416]")
+        dss.Command("CalcVoltageBases")  # builds the element matrices
+        dss.Circuit.SetActiveElement("Transformer.T")
+        y = np.array(dss.CktElement.YPrim())
+        y = y[0::2] + 1j * y[1::2]
+        n = int(round(np.sqrt(y.size)))
+        return y.reshape(n, n)
+
+    extra = (yprim(1.0) - yprim(0.0)).sum(axis=1)  # antifloat admittance per conductor (rows: wdg 1 a,b,c,n; wdg 2 ...)
+    v_ln_kv = 0.416 / np.sqrt(3)
+    spec = SimpleNamespace(ppm_antifloat=1.0, sn_mva=0.8)
+    for winding, connection in enumerate(connections):
+        q_opendss = -float(np.imag(extra[4 * winding:4 * winding + 3]).sum()) * v_ln_kv**2
+        assert antifloat_q_mvar(spec, connection) == pytest.approx(q_opendss, rel=1e-8)
+
+    source = tmp_path / "t.dss"
+    source.write_text("Clear\nNew Circuit.t basekv=0.416 phases=3 bus1=src pu=1.0\n"
+                      "New Transformer.T phases=3 windings=2 xhl=4\n"
+                      f"~ wdg=1 bus=src conn={connections[0]} kv=0.416 kva=800 %r=0.2\n"
+                      f"~ wdg=2 bus=b conn={connections[1]} kv=0.416 kva=800 %r=0.2\n"
+                      "New Load.L bus1=b phases=3 kv=0.416 kw=50 kvar=10 model=1\n"
+                      "Set VoltageBases=[0.416]\nCalcVoltageBases\nSolve\n")
+    importer = OpenDSSImportAdapter()
+    case = importer.import_case(source)
+    shunts = PandapowerAdapter().to_net(case).shunt.set_index("name")
+    expected = {"wye": 0.5e-6 * 0.8, "delta": 1e-6 * 0.8 / 3}
+    assert shunts.loc["t_antifloat_hv", "q_mvar"] == pytest.approx(expected[connections[0]])
+    assert shunts.loc["t_antifloat_lv", "q_mvar"] == pytest.approx(expected[connections[1]])
+
+
 def _shunt_net():
     import pandapower as pp
 
