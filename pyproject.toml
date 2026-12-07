@@ -31,15 +31,6 @@ reproduction = [
   "pyomo>=6.7",
   "xlrd>=2.0",
 ]
-ding0 = [
-  "egoio>=0.4.8",
-  "geopy>=2.1",
-  "geopandas",
-  "oedialect==0.0.10",
-  "requests",
-  "shapely",
-  "sqlalchemy<1.4",
-]
 
 [project.scripts]
 pmc = "powermodelconverter.cli.main:main"

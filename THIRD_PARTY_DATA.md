@@ -1,16 +1,25 @@
 # Third-Party Data
 
-The code of PowerModelConverter is released under the BSD 3-Clause License ([LICENSE](LICENSE)). That license does not cover the third-party network data below, which is shipped under `validation_cases/` for the tests, the validation report and the experiments. Each file keeps the terms of its source; the copyright holders are named here and, where the source provides it, in the file itself.
+The code of PowerModelConverter is released under the BSD 3-Clause License ([LICENSE](LICENSE)). That license does not cover the third-party network data below, which the tests, the validation report and the experiments use. Each file keeps the terms of its source; the copyright holders are named here and, where the source provides it, in the file itself.
+
+## Shipped in this repository
 
 | File(s) | Source | Terms | Changes |
 | --- | --- | --- | --- |
 | `validation_cases/pglib/source/pglib_opf_case5_pjm.m`, `pglib_opf_case14_ieee.m`, `pglib_opf_case30_ieee__api.m` | IEEE PES Power Grid Library – Optimal Power Flow (PGLib-OPF) v23.07, <https://github.com/power-grid-lib/pglib-opf> | Data: Creative Commons Attribution 4.0 International (<https://creativecommons.org/licenses/by/4.0/>); copyright holders as stated in each case file. Repository software: MIT. | None (identical to v23.07) |
-| `validation_cases/native/matpower/case9.m` | MATPOWER 8.0, `data/case9.m`, <https://github.com/MATPOWER/matpower>; data from J. H. Chow (ed.), *Time-Scale Modeling of Dynamic Networks with Applications to Power Systems*, Springer, 1982, as cited in the file | Per MATPOWER's license, its case files are not covered by MATPOWER's BSD license; the data come from the public source cited in the file. | None (identical to MATPOWER 8.0) |
 | `validation_cases/native/opendss/IEEE13Nodeckt.dss` | IEEE 13 Node Test Feeder script of the OpenDSS distribution (EPRI), <https://sourceforge.net/projects/electricdss/>; feeder data: IEEE PES Distribution Test Feeders, <https://cmte.ieee.org/pes-testfeeders/resources/> | OpenDSS license (BSD 3-Clause, Electric Power Research Institute, Inc.), reproduced below | Taken from an earlier revision of the distribution; the redirect target is written as `IEEELineCodes.dss` (lower case). `IEEELineCodes.dss` and `IEEE13Node_BusXY.csv` next to it are written for this repository. |
-| `validation_cases/native/cgmes/CGMES_v2.4.15_SmallGridTestConfiguration_BaseCase_Complete_v3.0.0.zip`, `CGMES_v2.4.15_SmallGridTestConfiguration_Boundary_v3.0.0.zip` | ENTSO-E, CGMES Conformity Assessment: Small Grid Test Configuration v3.0.0 (CGMES 2.4.15), <https://www.entsoe.eu> | The model is owned by ENTSO-E; terms as stated in the model files (quoted below). | None |
 | `validation_cases/native/pandapower/ieee_european_lv_asymmetric.json` | pandapower's `pandapower.networks.ieee_european_lv_asymmetric()` network, <https://github.com/e2nIEE/pandapower>, saved as pandapower JSON; network data: IEEE PES European Low Voltage Test Feeder, <https://cmte.ieee.org/pes-testfeeders/resources/> | pandapower license (BSD 3-Clause, University of Kassel and Fraunhofer IEE), reproduced below | Saved from the pandapower network, otherwise unchanged |
 
-Data that is not shipped:
+## Downloaded from the publisher, not shipped
+
+`scripts/fetch_test_data.py` downloads these files to the git-ignored paths below and checks them against a pinned SHA-256; the tests, the report generator and the experiment runner call it when a file is missing. They are not redistributed with this repository.
+
+| File(s) | Downloaded from | Terms |
+| --- | --- | --- |
+| `validation_cases/native/matpower/case9.m` | MATPOWER 8.0, `data/case9.m`, <https://github.com/MATPOWER/matpower> (SHA-256 `ee50fc7b…b358623`); data from J. H. Chow (ed.), *Time-Scale Modeling of Dynamic Networks with Applications to Power Systems*, Springer, 1982, as cited in the file | Per MATPOWER's license, its case files are not covered by MATPOWER's BSD license; see the source cited in the file. |
+| `validation_cases/native/cgmes/CGMES_v2.4.15_SmallGridTestConfiguration_BaseCase_Complete_v3.0.0.zip`, `CGMES_v2.4.15_SmallGridTestConfiguration_Boundary_v3.0.0.zip` | ENTSO-E, CGMES conformity test configurations `TestConfigurations_packageCASv2.0.zip`, folder `SmallGrid/BusBranch`, <https://www.entsoe.eu> (package SHA-256 `c5832f92…5b53343a`) | The model is owned by ENTSO-E; terms as stated in the model files (quoted below). |
+
+Other data that is not shipped:
 
 - **DTU 7k-bus network** (routes `DTU7K_26`, `DTU7K_27`): read from the `dtu-adn` 0.0.1 package on PyPI (MIT; data: DTU Data, CC BY 4.0, DOI 10.11583/DTU.c.5389910). CI downloads it into the ignored `input/` folder and checks its SHA-256; see `validation_cases/native/pypower/DTU7K.py`.
 - **Cases loaded at run time** from the installed packages (pandapower's bundled networks, the MATPOWER cases of the PowerModels.jl package) are not redistributed here.

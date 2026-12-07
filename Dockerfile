@@ -53,8 +53,7 @@ RUN python -m pip install --upgrade pip uv \
     && uv pip install --system --exclude-newer "${PMC_EXCLUDE_NEWER}" \
         -c docker/constraints-pinned.txt setuptools wheel \
     && uv pip install --system --exclude-newer "${PMC_EXCLUDE_NEWER}" \
-        -c docker/constraints-pinned.txt -e ".[dev,ding0,reproduction]" \
-    && uv pip install --system --no-deps --exclude-newer "${PMC_EXCLUDE_NEWER}" "ding0==0.2.1" \
+        -c docker/constraints-pinned.txt -e ".[dev,reproduction]" \
     && uv pip freeze --system > /opt/pmc-env.lock
 
 RUN bash scripts/bootstrap_julia_env.sh \

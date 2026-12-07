@@ -17,8 +17,8 @@ The validation cases now live under `validation_cases/`. The Python package unde
 
 | Case | Source | Type | Main files |
 | --- | --- | --- | --- |
-| `case9` | MATPOWER | balanced | `validation_cases/native/matpower/case9.m` |
-| `cgmes_small_grid` | CGMES | balanced | `validation_cases/native/cgmes/*.zip` |
+| `case9` | MATPOWER | balanced | `validation_cases/native/matpower/case9.m` (downloaded, see below) |
+| `cgmes_small_grid` | CGMES | balanced | `validation_cases/native/cgmes/*.zip` (downloaded, see below) |
 | `minimal_radial` | OpenDSS | balanced | `validation_cases/native/opendss/minimal_radial.dss` |
 | `minimal_chain` | OpenDSS | balanced | `validation_cases/native/opendss/minimal_chain.dss` |
 | `minimal_unbalanced_3ph` | OpenDSS | unbalanced | `validation_cases/native/opendss/minimal_unbalanced_3ph.dss` |
@@ -32,6 +32,10 @@ The validation cases now live under `validation_cases/`. The Python package unde
 
 Further routes of the report are built at run time: pmc's common-subset cases (`core_*`), pandapower's bundled networks, the MATPOWER cases of the PowerModels.jl package, and small PyPSA networks built in code.
 
+## Downloaded Cases
+
+MATPOWER's `case9.m` and ENTSO-E's CGMES SmallGrid test configuration are not shipped. `scripts/fetch_test_data.py` downloads them from their publishers and checks their SHA-256; the tests, the report generator and the experiment runner call it when a file is missing. Sources and terms: [THIRD_PARTY_DATA.md](../THIRD_PARTY_DATA.md).
+
 ## Large Cases Built Locally
 
-Large network data are not shipped. PyPSA-Eur cases are built locally with `scripts/retrieve_pypsa_eur_osm_de_chunked.py`, `scripts/build_pypsa_eur_hv_de_mv_overlay.py` and `scripts/import_pypsa_eur_to_pandapower.py`; their files go to the ignored `input/` and `validation_cases/` subfolders. When their validation outputs are present, `scripts/generate_validation_report.py` adds their records to the report; the committed report covers the shipped and run-time cases only.
+Large network data are not shipped. PyPSA-Eur cases are built locally with `scripts/retrieve_pypsa_eur_osm_de_chunked.py`, `scripts/build_pypsa_eur_hv_de_mv_overlay.py` and `scripts/import_pypsa_eur_to_pandapower.py`; their files go to the ignored `input/` and `validation_cases/` subfolders. When their validation outputs are present, `scripts/generate_validation_report.py` adds their records to the report; the committed report covers the shipped, downloaded and run-time cases.

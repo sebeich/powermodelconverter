@@ -10,7 +10,6 @@ __pycache__
 .idea
 .vscode
 .DS_Store
-.env.ding0
 .env*.local
 input
 resources

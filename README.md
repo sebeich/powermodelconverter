@@ -261,6 +261,7 @@ Native local installation is still possible for development, but Docker is now t
 python3 -m venv .venv
 ./.venv/bin/pip install --upgrade pip setuptools wheel
 ./.venv/bin/pip install -e .
+python3 scripts/fetch_test_data.py   # MATPOWER case9 and ENTSO-E SmallGrid, see THIRD_PARTY_DATA.md
 ```
 
 ### Julia validation environment
@@ -273,15 +274,19 @@ That installs the local Julia dependencies used by the validation scripts in [sr
 
 ## License
 
-This project is released under the BSD 3-Clause License. See [LICENSE](LICENSE). The network data shipped under `validation_cases/` comes from third parties (PGLib-OPF, MATPOWER, OpenDSS/IEEE PES, ENTSO-E, pandapower/IEEE PES) and keeps its own terms; see [THIRD_PARTY_DATA.md](THIRD_PARTY_DATA.md).
+This project is released under the BSD 3-Clause License. See [LICENSE](LICENSE). Third-party network data keeps its own terms: the files shipped under `validation_cases/` (PGLib-OPF, OpenDSS/IEEE PES, pandapower/IEEE PES) and the ones downloaded from their publishers by `scripts/fetch_test_data.py` (MATPOWER `case9`, ENTSO-E SmallGrid) are listed in [THIRD_PARTY_DATA.md](THIRD_PARTY_DATA.md).
+
+**Scope and warranty.** A *validated* route means that two independent tools agree on the converted model within the stated tolerances for the cases in the validation report. It is evidence for those cases, not a guarantee for other models: check the result of every conversion you rely on. The software is provided as is, without warranty of any kind, and you use it at your own risk (see the disclaimer in [LICENSE](LICENSE)).
 
 ## Sample Cases And Provenance
 
+Sample files downloaded from their publishers (not shipped; `python scripts/fetch_test_data.py` fetches them, and the tests, the report generator and the experiment runner do so automatically when they are missing):
+
+- CGMES base case and boundary: `validation_cases/native/cgmes/CGMES_v2.4.15_SmallGridTestConfiguration_{BaseCase_Complete,Boundary}_v3.0.0.zip` (ENTSO-E)
+- MATPOWER: `validation_cases/native/matpower/case9.m` (MATPOWER 8.0)
+
 Included sample files:
 
-- CGMES base case: [CGMES_v2.4.15_SmallGridTestConfiguration_BaseCase_Complete_v3.0.0.zip](validation_cases/native/cgmes/CGMES_v2.4.15_SmallGridTestConfiguration_BaseCase_Complete_v3.0.0.zip)
-- CGMES boundary case: [CGMES_v2.4.15_SmallGridTestConfiguration_Boundary_v3.0.0.zip](validation_cases/native/cgmes/CGMES_v2.4.15_SmallGridTestConfiguration_Boundary_v3.0.0.zip)
-- MATPOWER: [case9.m](validation_cases/native/matpower/case9.m)
 - OpenDSS starter case: [minimal_radial.dss](validation_cases/native/opendss/minimal_radial.dss)
 - OpenDSS balanced chained feeder: [minimal_chain.dss](validation_cases/native/opendss/minimal_chain.dss)
 - OpenDSS unbalanced starter feeder: [minimal_unbalanced_3ph.dss](validation_cases/native/opendss/minimal_unbalanced_3ph.dss)
@@ -293,7 +298,7 @@ These samples serve as reference cases for the validated conversion routes and a
 
 The practical provenance split is:
 
-- the bundled CGMES ZIPs are official SmallGrid sample files used for pandapower CGMES workflows in the validation report
+- the CGMES ZIPs are ENTSO-E's SmallGrid conformity test configuration, used for the CGMES routes of the validation report
 - `case9.m` is the standard MATPOWER `case9` reference case
 - `ieee_european_lv_asymmetric.json` is a bundled pandapower-native asymmetric reference case used for the signed-off three-phase route
 - the `minimal_*` OpenDSS cases are small bundled repo examples used to exercise the currently signed-off balanced and unbalanced OpenDSS subsets

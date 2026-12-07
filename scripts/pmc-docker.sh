@@ -36,33 +36,6 @@ ensure_mount_for_path() {
   fi
 }
 
-load_env_file() {
-  local env_file="$1"
-  [[ -f "$env_file" ]] || return 0
-
-  local line key value
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line#"${line%%[![:space:]]*}"}"
-    line="${line%$'\r'}"
-    line="${line#export }"
-    [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
-    key="${line%%=*}"
-    key="${key%"${key##*[![:space:]]}"}"
-    [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
-    value="${line#*=}"
-    value="${value#"${value%%[![:space:]]*}"}"
-    value="${value%"${value##*[![:space:]]}"}"
-    if [[ "$value" == \"*\" && "$value" == *\" ]]; then
-      value="${value:1:${#value}-2}"
-    elif [[ "$value" == \'*\' && "$value" == *\' ]]; then
-      value="${value:1:${#value}-2}"
-    fi
-    RUN_ARGS+=(-e "$key=$value")
-  done < "$env_file"
-}
-
-load_env_file "$ROOT_DIR/.env.ding0"
-
 prepare_run_args() {
   local args=("$@")
   local i=0

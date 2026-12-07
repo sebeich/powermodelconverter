@@ -11,7 +11,6 @@ __pycache__/
 *.nc
 .idea/
 .vscode/
-.env.ding0
 .env*.local
 
 # Local input data and generated dataset artifacts.
@@ -28,6 +27,9 @@ validation_cases/*
 !validation_cases/pglib/
 validation_cases/native/outputs/
 validation_cases/native/matpower/*.pandapower.json
+# Third-party data downloaded by scripts/fetch_test_data.py, not redistributed here.
+validation_cases/native/matpower/case9.m
+validation_cases/native/cgmes/
 # Generated runtime and experimental helper outputs.
 src/powermodelconverter/runtime/
 src/powermodelconverter/julia_psi/

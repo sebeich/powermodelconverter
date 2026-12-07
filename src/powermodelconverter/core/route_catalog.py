@@ -411,7 +411,7 @@ ROUTE_CATALOG_BY_TARGET = {
             'source_tool': 'cgmes',
             'model_type': 'balanced',
             'case_id': 'cgmes',
-            'notes': "Official pandapower SmallGrid CGMES sample imported through pandapower's native CGMES loader.",
+            'notes': "ENTSO-E CGMES SmallGrid test configuration imported through pandapower's native CGMES loader.",
             'requires': [],
         },
         {

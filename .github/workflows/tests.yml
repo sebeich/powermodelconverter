@@ -20,6 +20,8 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: Fetch the third-party test networks (MATPOWER case9, ENTSO-E SmallGrid; not shipped)
+        run: python3 scripts/fetch_test_data.py
       - name: Install
         run: python -m pip install -e . pytest-xdist
       - name: Run the tests
@@ -41,6 +43,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # history and tags: historical-defect tests, tolerance-freeze guard
+      - name: Fetch the third-party test networks (MATPOWER case9, ENTSO-E SmallGrid; not shipped)
+        run: python3 scripts/fetch_test_data.py
       - name: Fetch the DTU 7k-bus network data (dtu-adn 0.0.1 from PyPI, MIT; not shipped)
         run: |
           mkdir -p input/.dtu_adn

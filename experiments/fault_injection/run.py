@@ -100,6 +100,10 @@ def main(argv: list[str] | None = None, *, results_dir: Path = RESULTS_DIR) -> i
         print(write_env(results_dir))
         return 0
 
+    from powermodelconverter.fetch_data import ensure
+
+    ensure()  # third-party test networks that are not shipped (THIRD_PARTY_DATA.md)
+
     if args.experiment == "inventory":
         from experiments.fault_injection.inventory import run_inventory
 

@@ -180,6 +180,9 @@ UNBALANCED_EXPORT_TOOLS = ("pandapower", "opendss", "powermodelsdistribution")
 
 def main() -> None:
     configure_report_logging()
+    from powermodelconverter.fetch_data import ensure
+
+    ensure()  # third-party test networks that are not shipped (THIRD_PARTY_DATA.md)
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
     # The report runs its own pass keyed by (case_id, source_tool), so the
@@ -363,7 +366,7 @@ def main() -> None:
                 model_type="balanced",
                 result=self_validate_balanced(cgmes_case, pandapower, validator),
                 multi_op=multi_op_not_applicable("a CGMES source carries one solved state (SV profile); it has no load scaling"),
-                notes="Official pandapower SmallGrid CGMES sample imported through pandapower's native CGMES loader.",
+                notes="ENTSO-E CGMES SmallGrid test configuration imported through pandapower's native CGMES loader.",
             )
         )
         records.append(
