@@ -1,16 +1,16 @@
 {
   "summary": {
     "method": "deterministic full-voltage comparison",
-    "validated_routes": 151,
+    "validated_routes": 149,
     "pending_routes": 0,
-    "balanced_routes": 117,
+    "balanced_routes": 115,
     "unbalanced_routes": 34,
-    "total_compared_points": 9821,
+    "total_compared_points": 9203,
     "max_compared_points": 2721,
     "min_compared_points": 2,
-    "diagnosed_routes": 150,
+    "diagnosed_routes": 149,
     "clean_diagnostic_routes": 112,
-    "routes_with_diagnostic_findings": 38
+    "routes_with_diagnostic_findings": 37
   },
   "capabilities": [
     {
@@ -92,16 +92,6 @@
       "unbalanced_export": false,
       "unbalanced_validation": false,
       "notes": "Balanced MATPOWER-compatible import/export path exists as an advanced route, but it is not currently listed as a maintained solver-validated route in the generated validation report."
-    },
-    {
-      "tool": "pypower",
-      "balanced_import": true,
-      "balanced_export": false,
-      "balanced_validation": true,
-      "unbalanced_import": false,
-      "unbalanced_export": false,
-      "unbalanced_validation": false,
-      "notes": "Balanced PYPOWER-style Python case import is supported. Validation currently targets static network import into pandapower for the signed-off balanced subset, including transformer branches represented through the imported branch data."
     },
     {
       "tool": "pypsa",
@@ -14931,8 +14921,8 @@
       "export_tool": "opendss",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 1.974830647870748e-05,
-      "max_voltage_delta_pu": 3.906319596917539e-05,
+      "slack_delta_mva": 1.9748057241411207e-05,
+      "max_voltage_delta_pu": 3.9063195969178224e-05,
       "compared_points": 3,
       "notes": "Balanced common-subset interoperability case. Supported elements: one slack source, buses, lines, and constant-power loads.",
       "diagnostic": {
@@ -14950,34 +14940,34 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 1.974830647870748e-05,
+            "value": 1.9748057241411207e-05,
             "tolerance": 0.11,
             "status": "pass",
             "na_reason": null,
             "details": {},
-            "ratio": 0.0001795300588973407
+            "ratio": 0.00017952779310373825
           },
           "dV": {
             "name": "dV",
-            "value": 3.906319596917539e-05,
+            "value": 3.9063195969178224e-05,
             "tolerance": 0.001,
             "status": "pass",
             "na_reason": null,
             "details": {
               "compared_points": 3
             },
-            "ratio": 0.03906319596917539
+            "ratio": 0.039063195969178226
           },
           "dS_br": {
             "name": "dS_br",
-            "value": 1.3595661846353101e-05,
+            "value": 1.3595662803013362e-05,
             "tolerance": 0.0005,
             "status": "pass",
             "na_reason": null,
             "details": {
-              "dS_br": 1.3595661846353101e-05,
-              "dS_br_rel": 6.03381766926451e-07,
-              "dP_loss": 9.145102559671159e-07,
+              "dS_br": 1.3595662803013362e-05,
+              "dS_br_rel": 6.033818093834763e-07,
+              "dP_loss": 9.145108244013045e-07,
               "n_branch_points": 4,
               "n_unmatched_reference": 0,
               "n_unmatched_candidate": 0,
@@ -14994,13 +14984,13 @@
                   4.777191820786356
                 ],
                 "s_candidate_mva": [
-                  22.020199854872885,
-                  4.777205397580813
+                  22.020199854872626,
+                  4.777205397581785
                 ]
               },
               "unmatched_examples": []
             },
-            "ratio": 0.0271913236927062
+            "ratio": 0.027191325606026724
           },
           "dY": {
             "name": "dY",
@@ -15023,7 +15013,7 @@
               ],
               "y_floor": 0.017852421863229214,
               "struct_examples": [],
-              "dY_shunt_rel": 2.400864696030414e-11,
+              "dY_shunt_rel": 2.4255740745582077e-11,
               "dY_shunt_argmax": "b0",
               "comparison_frame": "nodes",
               "dY_zero_rel": null,
@@ -15044,7 +15034,7 @@
           },
           "dY_shunt": {
             "name": "dY_shunt",
-            "value": 2.400864696030414e-11,
+            "value": 2.4255740745582077e-11,
             "tolerance": 2e-09,
             "status": "pass",
             "na_reason": null,
@@ -15052,7 +15042,7 @@
               "dY_shunt_argmax": "b0",
               "n_common_nodes": 3
             },
-            "ratio": 0.012004323480152068
+            "ratio": 0.012127870372791038
           },
           "dY_zero_line": {
             "name": "dY_zero_line",
@@ -15097,23 +15087,23 @@
           "1.0": {
             "dS": {
               "status": "pass",
-              "value": 1.974830647870748e-05,
+              "value": 1.9748057241411207e-05,
               "tolerance": 0.11,
-              "ratio": 0.0001795300588973407,
+              "ratio": 0.00017952779310373825,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 3.906319596917539e-05,
+              "value": 3.9063195969178224e-05,
               "tolerance": 0.001,
-              "ratio": 0.03906319596917539,
+              "ratio": 0.039063195969178226,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 1.3595661846353101e-05,
+              "value": 1.3595662803013362e-05,
               "tolerance": 0.0005,
-              "ratio": 0.0271913236927062,
+              "ratio": 0.027191325606026724,
               "na_reason": null
             }
           },
@@ -15143,43 +15133,43 @@
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 2.747906304101119e-05,
+              "value": 2.747900752450591e-05,
               "tolerance": 0.11,
-              "ratio": 0.0002498096640091926,
+              "ratio": 0.0002498091593136901,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 4.88915615748222e-05,
+              "value": 4.889156157492562e-05,
               "tolerance": 0.001,
-              "ratio": 0.0488915615748222,
+              "ratio": 0.04889156157492562,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 1.9170952981617987e-05,
+              "value": 1.9170952694246508e-05,
               "tolerance": 0.0005,
-              "ratio": 0.03834190596323597,
+              "ratio": 0.03834190538849302,
               "na_reason": null
             }
           }
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.0002498096640091926,
-            "max_value": 2.747906304101119e-05,
+            "max_ratio": 0.0002498091593136901,
+            "max_value": 2.747900752450591e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dV": {
-            "max_ratio": 0.0488915615748222,
-            "max_value": 4.88915615748222e-05,
+            "max_ratio": 0.04889156157492562,
+            "max_value": 4.889156157492562e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dS_br": {
-            "max_ratio": 0.03834190596323597,
-            "max_value": 1.9170952981617987e-05,
+            "max_ratio": 0.03834190538849302,
+            "max_value": 1.9170952694246508e-05,
             "status": "pass",
             "n_lambda_na": 0
           }
@@ -15897,9 +15887,9 @@
           "0.25": {
             "dS": {
               "status": "pass",
-              "value": 2.1045336597138354e-09,
+              "value": 2.104419972805462e-09,
               "tolerance": 0.001,
-              "ratio": 2.1045336597138355e-06,
+              "ratio": 2.104419972805462e-06,
               "na_reason": null
             },
             "dV": {
@@ -15920,9 +15910,9 @@
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 3.0331541409602005e-12,
+              "value": 3.0672210085253157e-12,
               "tolerance": 0.001,
-              "ratio": 3.0331541409602006e-09,
+              "ratio": 3.0672210085253155e-09,
               "na_reason": null
             },
             "dV": {
@@ -16520,8 +16510,8 @@
               "n_eliminated_reference": 0,
               "n_eliminated_candidate": 0,
               "dY_argmax": [
-                "b2",
-                "b1"
+                "b1",
+                "b2"
               ],
               "y_floor": 0.028123868276552933,
               "struct_examples": [],
@@ -17935,8 +17925,8 @@
       "export_tool": "opendss",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 2.880568576411498e-05,
-      "max_voltage_delta_pu": 4.859865777930815e-05,
+      "slack_delta_mva": 2.8805934292777014e-05,
+      "max_voltage_delta_pu": 4.8598657779581113e-05,
       "compared_points": 4,
       "notes": "Balanced common-subset interoperability case. Supported elements: one slack source, buses, lines, and constant-power loads.",
       "diagnostic": {
@@ -17954,34 +17944,34 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 2.880568576411498e-05,
+            "value": 2.8805934292777014e-05,
             "tolerance": 0.11,
             "status": "pass",
             "na_reason": null,
             "details": {},
-            "ratio": 0.00026186987058286347
+            "ratio": 0.00026187212993433647
           },
           "dV": {
             "name": "dV",
-            "value": 4.859865777930815e-05,
+            "value": 4.8598657779581113e-05,
             "tolerance": 0.001,
             "status": "pass",
             "na_reason": null,
             "details": {
               "compared_points": 4
             },
-            "ratio": 0.04859865777930815
+            "ratio": 0.04859865777958111
           },
           "dS_br": {
             "name": "dS_br",
-            "value": 1.6178617940320105e-05,
+            "value": 1.617862287727141e-05,
             "tolerance": 0.0005,
             "status": "pass",
             "na_reason": null,
             "details": {
-              "dS_br": 1.6178617940320105e-05,
-              "dS_br_rel": 6.732604708364509e-07,
-              "dP_loss": 1.1173641061290596e-06,
+              "dS_br": 1.617862287727141e-05,
+              "dS_br_rel": 6.732604476222915e-07,
+              "dP_loss": 1.1173639880013297e-06,
               "n_branch_points": 8,
               "n_unmatched_reference": 0,
               "n_unmatched_candidate": 0,
@@ -17998,13 +17988,13 @@
                   7.455131718736084
                 ],
                 "s_candidate_mva": [
-                  27.925432276915537,
-                  7.455147888072766
+                  27.925432276914847,
+                  7.455147888077729
                 ]
               },
               "unmatched_examples": []
             },
-            "ratio": 0.03235723588064021
+            "ratio": 0.032357245754542824
           },
           "dY": {
             "name": "dY",
@@ -18101,23 +18091,23 @@
           "1.0": {
             "dS": {
               "status": "pass",
-              "value": 2.880568576411498e-05,
+              "value": 2.8805934292777014e-05,
               "tolerance": 0.11,
-              "ratio": 0.00026186987058286347,
+              "ratio": 0.00026187212993433647,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 4.859865777930815e-05,
+              "value": 4.8598657779581113e-05,
               "tolerance": 0.001,
-              "ratio": 0.04859865777930815,
+              "ratio": 0.04859865777958111,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 1.6178617940320105e-05,
+              "value": 1.617862287727141e-05,
               "tolerance": 0.0005,
-              "ratio": 0.03235723588064021,
+              "ratio": 0.032357245754542824,
               "na_reason": null
             }
           },
@@ -18147,43 +18137,43 @@
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 3.921142350512812e-05,
+              "value": 3.921143975548857e-05,
               "tolerance": 0.11,
-              "ratio": 0.0003564674864102556,
+              "ratio": 0.00035646763414080515,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 6.081334755421458e-05,
+              "value": 6.081334755408156e-05,
               "tolerance": 0.001,
-              "ratio": 0.060813347554214574,
+              "ratio": 0.060813347554081555,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 2.2091913603261385e-05,
+              "value": 2.20919069625037e-05,
               "tolerance": 0.0005,
-              "ratio": 0.044183827206522766,
+              "ratio": 0.0441838139250074,
               "na_reason": null
             }
           }
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.0003564674864102556,
-            "max_value": 3.921142350512812e-05,
+            "max_ratio": 0.00035646763414080515,
+            "max_value": 3.921143975548857e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dV": {
-            "max_ratio": 0.060813347554214574,
-            "max_value": 6.081334755421458e-05,
+            "max_ratio": 0.060813347554081555,
+            "max_value": 6.081334755408156e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dS_br": {
-            "max_ratio": 0.044183827206522766,
-            "max_value": 2.2091913603261385e-05,
+            "max_ratio": 0.0441838139250074,
+            "max_value": 2.20919069625037e-05,
             "status": "pass",
             "n_lambda_na": 0
           }
@@ -31753,392 +31743,6 @@
             "max_value": 2.1328908663342044e-07,
             "status": "pass",
             "n_lambda_na": 2
-          }
-        }
-      }
-    },
-    {
-      "case_id": "DTU7K_26",
-      "source_tool": "pypower",
-      "export_tool": "pandapower",
-      "model_type": "balanced",
-      "status": "validated",
-      "slack_delta_mva": 7.944109290391274e-15,
-      "max_voltage_delta_pu": 6.866350197783356e-16,
-      "compared_points": 423,
-      "notes": "DTU7K connected-network PYPOWER source execution, defaulting to subnet 26, validated against the source-side solved operating point after import into pandapower.",
-      "diagnostic": {
-        "tool": "pandapower.diagnostic",
-        "pandapower_version": "3.5.4",
-        "coverage": "full",
-        "checks_with_findings": [
-          "implausible_impedance_values",
-          "invalid_values",
-          "wrong_reference_system"
-        ],
-        "finding_count": 460,
-        "clean": false,
-        "findings": {
-          "implausible_impedance_values": {
-            "count": 19,
-            "sample": [
-              {
-                "line": [
-                  42,
-                  47,
-                  53,
-                  54,
-                  57,
-                  "... 13 more"
-                ]
-              },
-              {
-                "loadflow_converges_with_switch_replacement": true
-              }
-            ]
-          },
-          "invalid_values": {
-            "count": 59,
-            "sample": {
-              "trafo": [
-                [
-                  23,
-                  "vkr_percent",
-                  219.0,
-                  "<15"
-                ],
-                [
-                  24,
-                  "vkr_percent",
-                  122.0,
-                  "<15"
-                ],
-                [
-                  25,
-                  "vkr_percent",
-                  239.0,
-                  "<15"
-                ],
-                [
-                  26,
-                  "vkr_percent",
-                  239.0,
-                  "<15"
-                ],
-                [
-                  27,
-                  "vkr_percent",
-                  239.0,
-                  "<15"
-                ],
-                "... 54 more"
-              ]
-            }
-          },
-          "wrong_reference_system": {
-            "count": 382,
-            "sample": {
-              "loads": [
-                2,
-                3,
-                8,
-                15,
-                18,
-                "... 311 more"
-              ],
-              "gens": [
-                3,
-                4,
-                5,
-                6,
-                7,
-                "... 61 more"
-              ]
-            }
-          }
-        }
-      },
-      "checks": {
-        "route_class": "balanced",
-        "check_class": "balanced",
-        "checks": {
-          "dS": {
-            "name": "dS",
-            "value": 7.944109290391274e-15,
-            "tolerance": 0.001,
-            "status": "pass",
-            "na_reason": null,
-            "details": {},
-            "ratio": 7.944109290391274e-12
-          },
-          "dV": {
-            "name": "dV",
-            "value": 6.866350197783356e-16,
-            "tolerance": 0.001,
-            "status": "pass",
-            "na_reason": null,
-            "details": {
-              "compared_points": 423
-            },
-            "ratio": 6.866350197783356e-13
-          },
-          "dS_br": {
-            "name": "dS_br",
-            "value": null,
-            "tolerance": 1e-05,
-            "status": "n/a",
-            "na_reason": "no PYPOWER extractor for branch flows and Y-bus",
-            "details": {},
-            "ratio": null
-          },
-          "dY": {
-            "name": "dY",
-            "value": null,
-            "tolerance": 1e-10,
-            "status": "n/a",
-            "na_reason": "no PYPOWER extractor for branch flows and Y-bus",
-            "details": {},
-            "ratio": null
-          },
-          "dY_shunt": {
-            "name": "dY_shunt",
-            "value": null,
-            "tolerance": 1e-09,
-            "status": "n/a",
-            "na_reason": "no PYPOWER extractor for branch flows and Y-bus",
-            "details": {},
-            "ratio": null
-          },
-          "dY_zero_line": {
-            "name": "dY_zero_line",
-            "value": null,
-            "tolerance": null,
-            "status": "n/a",
-            "na_reason": "no PYPOWER extractor for branch flows and Y-bus",
-            "details": {},
-            "ratio": null
-          }
-        },
-        "gate": {
-          "passed": true,
-          "failed_checks": [],
-          "not_applicable_checks": [
-            "dS_br",
-            "dY",
-            "dY_shunt",
-            "dY_zero_line"
-          ],
-          "gating_checks": [
-            "dS",
-            "dV",
-            "dS_br",
-            "dY",
-            "dY_shunt",
-            "dY_zero_line"
-          ]
-        },
-        "schema": "checks-1",
-        "reference_side": "reference",
-        "candidate_side": "pandapower",
-        "notes": {
-          "reference_flows": [],
-          "candidate_flows": []
-        }
-      },
-      "multi_op": {
-        "lambdas": [
-          0.25,
-          1.0,
-          1.25
-        ],
-        "per_lambda": {},
-        "na_reason": "the PYPOWER source is a case builder that samples its own operating point; it has no load scaling",
-        "summary": {
-          "dS": {
-            "max_ratio": null,
-            "max_value": null,
-            "status": "n/a",
-            "n_lambda_na": 3
-          },
-          "dV": {
-            "max_ratio": null,
-            "max_value": null,
-            "status": "n/a",
-            "n_lambda_na": 3
-          },
-          "dS_br": {
-            "max_ratio": null,
-            "max_value": null,
-            "status": "n/a",
-            "n_lambda_na": 3
-          }
-        },
-        "per_check_na": {
-          "dS": {
-            "status": "n/a",
-            "value": null,
-            "ratio": null,
-            "na_reason": "the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"
-          },
-          "dV": {
-            "status": "n/a",
-            "value": null,
-            "ratio": null,
-            "na_reason": "the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"
-          },
-          "dS_br": {
-            "status": "n/a",
-            "value": null,
-            "ratio": null,
-            "na_reason": "the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"
-          }
-        }
-      }
-    },
-    {
-      "case_id": "DTU7K_27",
-      "source_tool": "pypower",
-      "export_tool": "pandapower",
-      "model_type": "balanced",
-      "status": "validated",
-      "slack_delta_mva": 0.0,
-      "max_voltage_delta_pu": 9.155133597044475e-16,
-      "compared_points": 195,
-      "notes": "DTU7K connected-network PYPOWER source execution for subnet 27 validated against the source-side solved operating point after import into pandapower.",
-      "diagnostic": null,
-      "checks": {
-        "route_class": "balanced",
-        "check_class": "balanced",
-        "checks": {
-          "dS": {
-            "name": "dS",
-            "value": 0.0,
-            "tolerance": 0.001,
-            "status": "pass",
-            "na_reason": null,
-            "details": {},
-            "ratio": 0.0
-          },
-          "dV": {
-            "name": "dV",
-            "value": 9.155133597044475e-16,
-            "tolerance": 0.001,
-            "status": "pass",
-            "na_reason": null,
-            "details": {
-              "compared_points": 195
-            },
-            "ratio": 9.155133597044475e-13
-          },
-          "dS_br": {
-            "name": "dS_br",
-            "value": null,
-            "tolerance": 1e-05,
-            "status": "n/a",
-            "na_reason": "no PYPOWER extractor for branch flows and Y-bus",
-            "details": {},
-            "ratio": null
-          },
-          "dY": {
-            "name": "dY",
-            "value": null,
-            "tolerance": 1e-10,
-            "status": "n/a",
-            "na_reason": "no PYPOWER extractor for branch flows and Y-bus",
-            "details": {},
-            "ratio": null
-          },
-          "dY_shunt": {
-            "name": "dY_shunt",
-            "value": null,
-            "tolerance": 1e-09,
-            "status": "n/a",
-            "na_reason": "no PYPOWER extractor for branch flows and Y-bus",
-            "details": {},
-            "ratio": null
-          },
-          "dY_zero_line": {
-            "name": "dY_zero_line",
-            "value": null,
-            "tolerance": null,
-            "status": "n/a",
-            "na_reason": "no PYPOWER extractor for branch flows and Y-bus",
-            "details": {},
-            "ratio": null
-          }
-        },
-        "gate": {
-          "passed": true,
-          "failed_checks": [],
-          "not_applicable_checks": [
-            "dS_br",
-            "dY",
-            "dY_shunt",
-            "dY_zero_line"
-          ],
-          "gating_checks": [
-            "dS",
-            "dV",
-            "dS_br",
-            "dY",
-            "dY_shunt",
-            "dY_zero_line"
-          ]
-        },
-        "schema": "checks-1",
-        "reference_side": "reference",
-        "candidate_side": "pandapower",
-        "notes": {
-          "reference_flows": [],
-          "candidate_flows": []
-        }
-      },
-      "multi_op": {
-        "lambdas": [
-          0.25,
-          1.0,
-          1.25
-        ],
-        "per_lambda": {},
-        "na_reason": "the PYPOWER source is a case builder that samples its own operating point; it has no load scaling",
-        "summary": {
-          "dS": {
-            "max_ratio": null,
-            "max_value": null,
-            "status": "n/a",
-            "n_lambda_na": 3
-          },
-          "dV": {
-            "max_ratio": null,
-            "max_value": null,
-            "status": "n/a",
-            "n_lambda_na": 3
-          },
-          "dS_br": {
-            "max_ratio": null,
-            "max_value": null,
-            "status": "n/a",
-            "n_lambda_na": 3
-          }
-        },
-        "per_check_na": {
-          "dS": {
-            "status": "n/a",
-            "value": null,
-            "ratio": null,
-            "na_reason": "the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"
-          },
-          "dV": {
-            "status": "n/a",
-            "value": null,
-            "ratio": null,
-            "na_reason": "the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"
-          },
-          "dS_br": {
-            "status": "n/a",
-            "value": null,
-            "ratio": null,
-            "na_reason": "the PYPOWER source is a case builder that samples its own operating point; it has no load scaling"
           }
         }
       }
