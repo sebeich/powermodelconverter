@@ -187,6 +187,10 @@ def attach(
 ) -> Any:
     """Run the branch-flow and Y-bus checks for one route and store the certificate on ``result.checks``.
 
+    A conversion passes only if every applicable gating check (dS, dV, dS_br, dY, dY_shunt, dY_zero_line)
+    is inside its tolerance, so ``result.passed`` becomes False when the certificate's gate fails. A check
+    that is n/a does not fail the gate.
+
     route_class selects the existing dS/dV tolerances; check_class (default:
     route_class) selects the branch-flow and Y-bus tolerances. They differ where
     a route is judged on the generic dS/dV bounds but one of its tools has a
@@ -219,6 +223,7 @@ def attach(
         "candidate_flows": list(candidate.branch_flows.notes) if candidate.branch_flows else [],
     }
     result.checks = fields
+    result.passed = bool(result.passed) and bool(fields["gate"]["passed"])
     return result
 
 

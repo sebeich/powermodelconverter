@@ -176,3 +176,19 @@ def test_validation_record_accepts_a_multi_op_callable(report):
                                       model_type="balanced", result=_result(checks=_certificate()), notes="",
                                       multi_op=lambda result: {"from": result.case_id})
     assert record.multi_op == {"from": "c"}
+
+
+def test_record_is_failed_when_an_applicable_check_fails(report):
+    from powermodelconverter.checks import routes
+    from test_checks_routes import _mismatched_state, _state
+
+    result = routes.attach(_result(), route_class="balanced", reference=_state(), candidate=_mismatched_state())
+    record = report.validation_record(case_id="c", source_tool="a", export_tool="b", model_type="balanced",
+                                      result=result, notes="n")
+    assert record.status == "failed"
+    assert record.checks["gate"]["passed"] is False
+
+    result = routes.attach(_result(), route_class="balanced", reference=_state(), candidate=_state())
+    record = report.validation_record(case_id="c", source_tool="a", export_tool="b", model_type="balanced",
+                                      result=result, notes="n")
+    assert record.status == "validated"

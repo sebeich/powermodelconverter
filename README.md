@@ -525,8 +525,9 @@ Three-phase PowerModelsDistribution routes use:
 - max phase-voltage mismatch tolerance: `5e-3 pu`
 - comparison over all compared phase nodes
 
-Every validation result also carries a check certificate (`ValidationResult.checks`)
-with further checks that gate alongside slack and voltage:
+Every validation result also carries a check certificate (`ValidationResult.checks`).
+A conversion is validated only if slack, voltage and every applicable further check are inside their
+tolerances; a check that does not apply to a route is reported as `n/a` and does not fail it. The further checks:
 
 - `dS_br`: largest per-terminal branch-flow difference (MVA), branches matched topologically;
 - `dY`: largest relative difference of the Kron-reduced bus admittance matrix
@@ -535,9 +536,10 @@ with further checks that gate alongside slack and voltage:
 - `dY_zero_line` (unbalanced routes): relative difference of the zero-sequence entries, except those between
   two transformer terminals (pandapower solves three sequence networks, OpenDSS and PowerModelsDistribution the
   phase frame, and their transformer zero-sequence models differ);
-- several operating points: slack, voltage and branch flows also at 0.25 and 1.25 times the load and
-  generation. A source built by pmc is scaled before the route runs; a source file in another tool's
-  format is scaled in that format (`checks/native_scaling.py`), so both sides solve the scaled model natively.
+- several operating points (reported next to the certificate): slack, voltage and branch flows also at
+  0.25 and 1.25 times the load and generation. A source built by pmc is scaled before the route runs; a source
+  file in another tool's format is scaled in that format (`checks/native_scaling.py`), so both sides solve the
+  scaled model natively.
 
 Their tolerances per route class are in `src/powermodelconverter/validation/tolerances.py`
 (`NEW_CHECK_TOLERANCES`, `ZERO_SEQUENCE_TOLERANCES`). `REPORTED_DATA_DRIVEN_BOUNDS` holds tighter slack and

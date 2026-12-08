@@ -165,3 +165,37 @@ def test_attach_uses_the_check_class_for_the_new_checks_only():
                            reference=_state(), candidate=_state())
     assert result.checks["route_class"] == "balanced" and result.checks["check_class"] == "opendss_balanced"
     assert result.checks["checks"]["dS"]["tolerance"] == 1e-3  # balanced dS bound, not the OpenDSS one
+
+
+def _mismatched_state():
+    """Like _state(), but the admittance differs by 10 % on one diagonal entry, so dY and dY_shunt fail."""
+    state = _state()
+    y = NamedAdmittance(sp.csc_matrix(np.array([[2.2, -1], [-1, 2]], dtype=complex)), ["a.a", "b.a"], "phase", "t")
+    return ToolState("t", branch_flows=state.branch_flows, admittance=y, base_mva=state.base_mva)
+
+
+def test_attach_fails_the_route_when_an_applicable_check_fails():
+    result = routes.attach(_result(), route_class="balanced", reference=_state(), candidate=_mismatched_state())
+    assert result.checks["gate"]["passed"] is False
+    assert "dY" in result.checks["gate"]["failed_checks"]
+    assert result.passed is False
+
+
+def test_attach_keeps_a_passing_route_when_every_check_passes():
+    result = routes.attach(_result(), route_class="balanced", reference=_state(), candidate=_state())
+    assert result.checks["gate"]["passed"] is True
+    assert result.passed is True
+
+
+def test_attach_does_not_fail_a_route_on_checks_that_are_not_applicable():
+    result = routes.not_wired(_result(), route_class="balanced", reason="no extractor")
+    assert result.checks["gate"]["not_applicable_checks"] == ["dS_br", "dY", "dY_shunt", "dY_zero_line"]
+    assert result.passed is True
+
+
+def test_attach_never_turns_a_failed_route_into_a_passing_one():
+    failed = _result()
+    failed.passed = False
+    result = routes.attach(failed, route_class="balanced", reference=_state(), candidate=_state())
+    assert result.checks["gate"]["passed"] is True
+    assert result.passed is False

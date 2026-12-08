@@ -149,8 +149,9 @@ class RouteRecord:
     # per (case_id, source_tool) in main(); never feeds `status`.
     diagnostic: dict[str, Any] | None = None
     # Check certificate (ValidationResult.checks): per-check value,
-    # tolerance, ratio, status in {pass, fail, n/a} and na_reason. Reported next
-    # to `status`, never folded into it; n/a is never counted as a pass.
+    # tolerance, ratio, status in {pass, fail, n/a} and na_reason. `status` is
+    # "validated" only if its gate passed (every applicable gating check inside
+    # its tolerance); n/a is never counted as a pass.
     checks: dict[str, Any] | None = None
     # Several operating points (PMC_MULTI_OP=1): dS, dV, dS_br at lambda in {0.25, 1, 1.25}.
     multi_op: dict[str, Any] | None = None
