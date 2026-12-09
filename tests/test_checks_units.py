@@ -513,3 +513,12 @@ def test_second_freeze_values():
         "opendss_balanced": {"slack_mva": 5e-4, "voltage_pu": 5e-4},
         "opendss_unbalanced": {"slack_mva": 5e-4, "voltage_pu": 1.6e-3},
     }
+
+
+def test_existing_checks_give_ds_as_not_applicable_with_a_slack_reason():
+    ds, dv = cert.existing_checks(slack_delta_mva=None, max_voltage_delta_pu=1e-5, compared_points=3,
+                                  route_class="balanced", slack_na_reason="no slack injection in the reference")
+    assert ds.status == cert.NA and ds.value is None
+    assert ds.na_reason == "no slack injection in the reference"
+    assert ds.tolerance == cert.route_class_tolerances("balanced")["slack_mva"]
+    assert dv.status == cert.PASS

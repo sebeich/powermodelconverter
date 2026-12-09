@@ -13,7 +13,7 @@ def _utc_now_iso() -> str:
 class ValidationResult:
     case_id: str
     passed: bool
-    slack_delta_mva: float
+    slack_delta_mva: float | None
     max_voltage_delta_pu: float
     details: dict[str, Any] = field(default_factory=dict)
     status: str = "validated"

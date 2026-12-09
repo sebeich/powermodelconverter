@@ -199,3 +199,21 @@ def test_attach_never_turns_a_failed_route_into_a_passing_one():
     result = routes.attach(failed, route_class="balanced", reference=_state(), candidate=_state())
     assert result.checks["gate"]["passed"] is True
     assert result.passed is False
+
+
+def test_attach_reports_ds_as_not_applicable_when_the_reference_has_no_slack_injection():
+    result = _result(compared_buses=4, slack_na_reason="reference carries no slack injection")
+    result.slack_delta_mva = None
+    result = routes.not_wired(result, route_class="balanced", reason="no extractor")
+    ds = result.checks["checks"]["dS"]
+    assert ds["status"] == NA and ds["value"] is None
+    assert ds["na_reason"] == "reference carries no slack injection"
+    assert result.checks["checks"]["dV"]["status"] == "pass"
+    assert "dS" in result.checks["gate"]["not_applicable_checks"]
+    assert result.passed is True
+
+
+def test_attach_judges_ds_when_no_slack_reason_is_given():
+    result = routes.not_wired(_result(), route_class="balanced", reason="no extractor")
+    assert result.checks["checks"]["dS"]["status"] == "pass"
+    assert result.checks["checks"]["dS"]["na_reason"] is None

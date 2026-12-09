@@ -206,7 +206,7 @@ The detailed signed-off route inventory lives in the generated validation report
 | Area | Currently Signed Off | Not Yet Claimed As Generally Validated |
 | --- | --- | --- |
 | Balanced CGMES | Bus-branch style balanced models with lines, transformers, constant-power loads, and one slack source | Broader CIM semantics such as switched topology/control-rich assets, unbalanced CIM, and strict zero-drift guarantees on very large imported cases |
-| Balanced OpenDSS | Conservative AC subset used in the signed-off balanced routes | Broader control, switch, regulator, capacitor, and line-code-heavy semantics |
+| Balanced OpenDSS | Conservative AC subset used in the signed-off balanced routes | Broader control, switch, regulator, capacitor-control, and line-code-heavy semantics |
 | Balanced PyPSA | Line-based AC transmission-style models in the validated set | Full PyPSA component space such as links, stores, storage units, and broader transformer/shunt-heavy cases |
 | Unbalanced OpenDSS / PMD / pandapower | Native 3-phase feeder subset exercised by the validated starter and native asymmetric cases | Arbitrary feeder libraries, regulator-heavy cases, and wider advanced component combinations |
 
@@ -319,7 +319,7 @@ That container includes the Python runtime, the package dependencies, Julia `1.1
 ./scripts/pmc-docker.sh capabilities
 ```
 
-Use this first. It is the quick way to see whether the source and target ecosystem you care about are implemented in this branch, and whether the support is balanced, unbalanced, or limited to a subset. The maintained report in this branch currently contains `174` validated route records and no pending entries.
+Use this first. It is the quick way to see whether the source and target ecosystem you care about are implemented in this branch, and whether the support is balanced, unbalanced, or limited to a subset. The maintained report in this branch currently contains `149` validated route records and no pending entries.
 
 ### 3. Precheck one source-to-target route before exporting
 
@@ -527,7 +527,9 @@ Three-phase PowerModelsDistribution routes use:
 
 Every validation result also carries a check certificate (`ValidationResult.checks`).
 A conversion is validated only if slack, voltage and every applicable further check are inside their
-tolerances; a check that does not apply to a route is reported as `n/a` and does not fail it. The further checks:
+tolerances; a check that does not apply to a route is reported as `n/a` and does not fail it. A CGMES
+import is anchored on the package's StateVariables profile, which carries bus voltages but no slack
+injection, so its slack check is `n/a`. The further checks:
 
 - `dS_br`: largest per-terminal branch-flow difference (MVA), branches matched topologically;
 - `dY`: largest relative difference of the Kron-reduced bus admittance matrix
@@ -606,7 +608,7 @@ Current limits:
 ## Roadmap
 
 1. decide whether SimBench should remain a native import convenience or move into a separate utility layer
-2. expand OpenDSS support to regulators, capacitors, switches, and line-code heavy feeders such as IEEE 13-bus
+2. expand OpenDSS support to regulators, capacitor controls, switches, and line-code heavy feeders such as IEEE 13-bus
 3. extend the `PowerModelsDistribution` route beyond the OpenDSS starter feeder into broader canonical unbalanced exports
 4. add broader explicit export adapters for MATPOWER and pandapower round-trips
 5. add commercial-tool adapters behind optional environment-specific integrations

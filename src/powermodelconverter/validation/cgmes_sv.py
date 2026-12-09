@@ -33,6 +33,8 @@ from powermodelconverter.validation.result import ValidationResult
 # measures 1.68e-4 pu; 1e-3 is the signed-off balanced tier.
 SV_TOLERANCE_PU = 1e-3
 
+SLACK_NA_REASON = "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
+
 _SV_ID_COLUMNS = ("origin_id", "cim_topnode")
 
 
@@ -132,10 +134,10 @@ def validate_against_sv_profile(
         case_id=case.case_id,
         passed=compared > 0 and max_delta <= voltage_tolerance_pu,
         # The SV profile publishes voltages, not a slack injection, so there is
-        # nothing to compare on the power side; reported as zero rather than
-        # invented.
-        slack_delta_mva=0.0,
+        # nothing to compare on the power side: no value, and dS is n/a.
+        slack_delta_mva=None,
         max_voltage_delta_pu=max_delta,
         details={"compared_buses": compared, "backend": "cgmes_sv",
-                 "reference": "StateVariables profile (originating TSO solved state)"},
+                 "reference": "StateVariables profile (originating TSO solved state)",
+                 "slack_na_reason": SLACK_NA_REASON},
     )

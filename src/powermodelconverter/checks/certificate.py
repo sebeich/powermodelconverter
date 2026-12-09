@@ -57,10 +57,19 @@ def _judge(name: str, value: float | None, tolerance: float | None, details: dic
 
 
 def existing_checks(
-    *, slack_delta_mva: float, max_voltage_delta_pu: float, compared_points: int, route_class: str
+    *,
+    slack_delta_mva: float | None,
+    max_voltage_delta_pu: float,
+    compared_points: int,
+    route_class: str,
+    slack_na_reason: str | None = None,
 ) -> list[CheckOutcome]:
+    """Judge dS and dV. A reference without a slack injection gives dS as n/a with slack_na_reason."""
     tol = route_class_tolerances(route_class)
-    ds = _judge("dS", slack_delta_mva, tol["slack_mva"], {})
+    if slack_na_reason:
+        ds = CheckOutcome("dS", None, tol["slack_mva"], NA, slack_na_reason)
+    else:
+        ds = _judge("dS", slack_delta_mva, tol["slack_mva"], {})
     if compared_points <= 0:
         dv = CheckOutcome("dV", max_voltage_delta_pu, tol["voltage_pu"], FAIL, None, {"compared_points": 0,
                           "reason": "no voltage point matched by name"})

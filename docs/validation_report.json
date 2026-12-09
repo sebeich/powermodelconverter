@@ -14457,7 +14457,7 @@
       "export_tool": "pandapower",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 0.0,
+      "slack_delta_mva": null,
       "max_voltage_delta_pu": 6.14464269080679e-12,
       "compared_points": 3,
       "notes": "Balanced common-subset interoperability case. Supported elements: one slack source, buses, lines, and constant-power loads.",
@@ -14476,12 +14476,12 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 0.0,
+            "value": null,
             "tolerance": 0.001,
-            "status": "pass",
-            "na_reason": null,
+            "status": "n/a",
+            "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare",
             "details": {},
-            "ratio": 0.0
+            "ratio": null
           },
           "dV": {
             "name": "dV",
@@ -14535,6 +14535,7 @@
           "passed": true,
           "failed_checks": [],
           "not_applicable_checks": [
+            "dS",
             "dS_br",
             "dY",
             "dY_shunt",
@@ -14566,11 +14567,11 @@
         "per_lambda": {
           "1.0": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -14589,11 +14590,11 @@
           },
           "0.25": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -14612,11 +14613,11 @@
           },
           "1.25": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -14636,10 +14637,10 @@
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.0,
-            "max_value": 0.0,
-            "status": "pass",
-            "n_lambda_na": 0
+            "max_ratio": null,
+            "max_value": null,
+            "status": "n/a",
+            "n_lambda_na": 3
           },
           "dV": {
             "max_ratio": 2.2763603647264145e-08,
@@ -15110,23 +15111,23 @@
           "0.25": {
             "dS": {
               "status": "pass",
-              "value": 3.7484508468631346e-06,
+              "value": 3.748456866712266e-06,
               "tolerance": 0.11,
-              "ratio": 3.407682588057395e-05,
+              "ratio": 3.407688060647515e-05,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 9.674070403568437e-06,
+              "value": 9.674070403390169e-06,
               "tolerance": 0.001,
-              "ratio": 0.009674070403568437,
+              "ratio": 0.009674070403390168,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 2.5051223897698227e-06,
+              "value": 2.5051228415855222e-06,
               "tolerance": 0.0005,
-              "ratio": 0.005010244779539645,
+              "ratio": 0.005010245683171044,
               "na_reason": null
             }
           },
@@ -15887,9 +15888,9 @@
           "0.25": {
             "dS": {
               "status": "pass",
-              "value": 2.104419972805462e-09,
+              "value": 2.1045336597138354e-09,
               "tolerance": 0.001,
-              "ratio": 2.104419972805462e-06,
+              "ratio": 2.1045336597138355e-06,
               "na_reason": null
             },
             "dV": {
@@ -15910,9 +15911,9 @@
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 3.0672210085253157e-12,
+              "value": 3.0331541409602005e-12,
               "tolerance": 0.001,
-              "ratio": 3.0672210085253155e-09,
+              "ratio": 3.0331541409602006e-09,
               "na_reason": null
             },
             "dV": {
@@ -15959,7 +15960,7 @@
       "export_tool": "pandapower",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 0.0,
+      "slack_delta_mva": null,
       "max_voltage_delta_pu": 4.498394585866381e-11,
       "compared_points": 3,
       "notes": "Balanced common-subset interoperability case. Supported elements: one slack source, buses, lines, and constant-power loads.",
@@ -15978,12 +15979,12 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 0.0,
+            "value": null,
             "tolerance": 0.001,
-            "status": "pass",
-            "na_reason": null,
+            "status": "n/a",
+            "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare",
             "details": {},
-            "ratio": 0.0
+            "ratio": null
           },
           "dV": {
             "name": "dV",
@@ -16037,6 +16038,7 @@
           "passed": true,
           "failed_checks": [],
           "not_applicable_checks": [
+            "dS",
             "dS_br",
             "dY",
             "dY_shunt",
@@ -16068,11 +16070,11 @@
         "per_lambda": {
           "1.0": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -16091,11 +16093,11 @@
           },
           "0.25": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -16114,11 +16116,11 @@
           },
           "1.25": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -16138,10 +16140,10 @@
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.0,
-            "max_value": 0.0,
-            "status": "pass",
-            "n_lambda_na": 0
+            "max_ratio": null,
+            "max_value": null,
+            "status": "n/a",
+            "n_lambda_na": 3
           },
           "dV": {
             "max_ratio": 1.056815028921592e-07,
@@ -17461,7 +17463,7 @@
       "export_tool": "pandapower",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 0.0,
+      "slack_delta_mva": null,
       "max_voltage_delta_pu": 4.5823241929859796e-12,
       "compared_points": 4,
       "notes": "Balanced common-subset interoperability case. Supported elements: one slack source, buses, lines, and constant-power loads.",
@@ -17480,12 +17482,12 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 0.0,
+            "value": null,
             "tolerance": 0.001,
-            "status": "pass",
-            "na_reason": null,
+            "status": "n/a",
+            "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare",
             "details": {},
-            "ratio": 0.0
+            "ratio": null
           },
           "dV": {
             "name": "dV",
@@ -17539,6 +17541,7 @@
           "passed": true,
           "failed_checks": [],
           "not_applicable_checks": [
+            "dS",
             "dS_br",
             "dY",
             "dY_shunt",
@@ -17570,11 +17573,11 @@
         "per_lambda": {
           "1.0": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -17593,11 +17596,11 @@
           },
           "0.25": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -17616,11 +17619,11 @@
           },
           "1.25": {
             "dS": {
-              "status": "pass",
-              "value": 0.0,
+              "status": "n/a",
+              "value": null,
               "tolerance": 0.001,
-              "ratio": 0.0,
-              "na_reason": null
+              "ratio": null,
+              "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare"
             },
             "dV": {
               "status": "pass",
@@ -17640,10 +17643,10 @@
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.0,
-            "max_value": 0.0,
-            "status": "pass",
-            "n_lambda_na": 0
+            "max_ratio": null,
+            "max_value": null,
+            "status": "n/a",
+            "n_lambda_na": 3
           },
           "dV": {
             "max_ratio": 6.629891949403693e-09,
@@ -18137,43 +18140,43 @@
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 3.921143975548857e-05,
+              "value": 3.921171917416245e-05,
               "tolerance": 0.11,
-              "ratio": 0.00035646763414080515,
+              "ratio": 0.0003564701743105677,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 6.081334755408156e-05,
+              "value": 6.0813347554406684e-05,
               "tolerance": 0.001,
-              "ratio": 0.060813347554081555,
+              "ratio": 0.060813347554406684,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 2.20919069625037e-05,
+              "value": 2.209190608857228e-05,
               "tolerance": 0.0005,
-              "ratio": 0.0441838139250074,
+              "ratio": 0.04418381217714456,
               "na_reason": null
             }
           }
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.00035646763414080515,
-            "max_value": 3.921143975548857e-05,
+            "max_ratio": 0.0003564701743105677,
+            "max_value": 3.921171917416245e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dV": {
-            "max_ratio": 0.060813347554081555,
-            "max_value": 6.081334755408156e-05,
+            "max_ratio": 0.060813347554406684,
+            "max_value": 6.0813347554406684e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dS_br": {
-            "max_ratio": 0.0441838139250074,
-            "max_value": 2.20919069625037e-05,
+            "max_ratio": 0.04418381217714456,
+            "max_value": 2.209190608857228e-05,
             "status": "pass",
             "n_lambda_na": 0
           }
@@ -31753,7 +31756,7 @@
       "export_tool": "pandapower",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 0.0,
+      "slack_delta_mva": null,
       "max_voltage_delta_pu": 0.00016828288855812656,
       "compared_points": 118,
       "notes": "ENTSO-E CGMES SmallGrid test configuration imported through pandapower's native CGMES loader.",
@@ -31772,12 +31775,12 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 0.0,
+            "value": null,
             "tolerance": 0.001,
-            "status": "pass",
-            "na_reason": null,
+            "status": "n/a",
+            "na_reason": "CGMES SV-profile anchor: the profile carries bus voltages, no slack injection to compare",
             "details": {},
-            "ratio": 0.0
+            "ratio": null
           },
           "dV": {
             "name": "dV",
@@ -31831,6 +31834,7 @@
           "passed": true,
           "failed_checks": [],
           "not_applicable_checks": [
+            "dS",
             "dS_br",
             "dY",
             "dY_shunt",

@@ -191,6 +191,9 @@ def attach(
     is inside its tolerance, so ``result.passed`` becomes False when the certificate's gate fails. A check
     that is n/a does not fail the gate.
 
+    A reference that carries no slack injection names the reason in
+    ``result.details["slack_na_reason"]``; dS is then n/a instead of judged.
+
     route_class selects the existing dS/dV tolerances; check_class (default:
     route_class) selects the branch-flow and Y-bus tolerances. They differ where
     a route is judged on the generic dS/dV bounds but one of its tools has a
@@ -208,6 +211,7 @@ def attach(
         max_voltage_delta_pu=result.max_voltage_delta_pu,
         compared_points=_compared_points(result.details),
         route_class=route_class,
+        slack_na_reason=(result.details or {}).get("slack_na_reason"),
     )
     try:
         outcomes += run_new_checks(reference, candidate, check_class or route_class)
