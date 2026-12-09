@@ -140,38 +140,15 @@ class PypsaAdapter:
                 length=length_km,
             )
 
-        for _, row in net.trafo.iterrows():
-            vk_pu = float(row.vk_percent) / 100.0
-            vkr_pu = float(row.vkr_percent) / 100.0
-            x_pu = math.sqrt(max(vk_pu * vk_pu - vkr_pu * vkr_pu, 0.0))
-            g_pu = float(row.pfe_kw) / (float(row.sn_mva) * 1000.0) if float(row.sn_mva) > 0 else 0.0
-            i0_pu = float(row.i0_percent) / 100.0
-            # The magnetising branch is inductive: PyPSA adds g + jb to Y, so b < 0.
-            b_pu = -math.sqrt(max(i0_pu * i0_pu - g_pu * g_pu, 0.0))
-            tap_ratio = 1.0
-            if "tap_step_percent" in row and pd.notna(row.tap_step_percent) and abs(float(row.tap_step_percent)) > 0.0:
-                tap_pos = float(row.tap_pos) if "tap_pos" in row and pd.notna(row.tap_pos) else 0.0
-                tap_neutral = float(row.tap_neutral) if "tap_neutral" in row and pd.notna(row.tap_neutral) else 0.0
-                tap_ratio = 1.0 + (tap_pos - tap_neutral) * float(row.tap_step_percent) / 100.0
-            tap_side = row.tap_side if "tap_side" in row and pd.notna(row.tap_side) else None
-            if tap_side is None:
-                pypsa_tap_side = 0
-            else:
-                pypsa_tap_side = 0 if str(tap_side).strip().lower() == "hv" else 1
+        for name, params in _pypsa_transformer_parameters(net).items():
+            row = net.trafo.loc[name]
             network.add(
                 "Transformer",
                 str(row["name"]),
                 bus0=bus_names[int(row.hv_bus)],
                 bus1=bus_names[int(row.lv_bus)],
                 model="t",
-                s_nom=float(row.sn_mva),
-                r=vkr_pu,
-                x=x_pu,
-                g=g_pu,
-                b=b_pu,
-                tap_ratio=tap_ratio,
-                tap_side=pypsa_tap_side,
-                phase_shift=float(row.shift_degree) if "shift_degree" in row and pd.notna(row.shift_degree) else 0.0,
+                **params,
             )
 
         for _, row in net.shunt.iterrows() if hasattr(net, "shunt") else []:
@@ -294,8 +271,6 @@ class PypsaAdapter:
             )
 
         for trafo_name, row in network.transformers.iterrows():
-            if not math.isclose(float(row.tap_ratio), 1.0, rel_tol=0.0, abs_tol=1e-9):
-                raise ValueError(f"PyPSA transformer {trafo_name} uses tap_ratio={row.tap_ratio}, which is not supported yet.")
             z = math.hypot(float(row.r), float(row.x))
             y = math.hypot(float(row.g), float(row.b))
             sn_mva = float(row.s_nom)
@@ -305,13 +280,26 @@ class PypsaAdapter:
                 tap_side = "hv"
             elif raw_tap_side in {"1", "lv", "low", "low_voltage"}:
                 tap_side = "lv"
+            # PyPSA puts tap_ratio on bus0 (tap_side 0) or bus1 (tap_side 1) with r, x, g, b per unit on
+            # s_nom at the bus nominal voltages. pandapower expresses the same transformer through its
+            # rated winding voltages: the ratio on the tapped side's rating. On the LV side pandapower
+            # also refers the impedances to that rating (x tau**2), which is where PyPSA has them.
+            tau = float(row.tap_ratio) if "tap_ratio" in row and pd.notna(row.tap_ratio) else 1.0
+            if not tau > 0.0:
+                raise ValueError(f"PyPSA transformer {trafo_name} has tap_ratio={row.tap_ratio}; refusing.")
+            vn_hv_kv = float(network.buses.loc[row.bus0, "v_nom"])
+            vn_lv_kv = float(network.buses.loc[row.bus1, "v_nom"])
+            if tap_side == "lv":
+                vn_lv_kv *= tau
+            else:
+                vn_hv_kv *= tau
             pp.create_transformer_from_parameters(
                 net,
                 hv_bus=bus_lookup[str(row.bus0)],
                 lv_bus=bus_lookup[str(row.bus1)],
                 sn_mva=sn_mva,
-                vn_hv_kv=float(network.buses.loc[row.bus0, "v_nom"]),
-                vn_lv_kv=float(network.buses.loc[row.bus1, "v_nom"]),
+                vn_hv_kv=vn_hv_kv,
+                vn_lv_kv=vn_lv_kv,
                 vkr_percent=float(row.r) * 100.0,
                 vk_percent=z * 100.0,
                 pfe_kw=float(row.g) * sn_mva * 1000.0,
@@ -504,6 +492,78 @@ class PypsaAdapter:
         if suffix in {".h5", ".hdf5"}:
             return "hdf5"
         return suffix.lstrip(".") or "unknown"
+
+
+
+def _pypsa_transformer_parameters(net: Any) -> dict[Any, dict[str, float]]:
+    """PyPSA parameters of every two-winding transformer, taken from pandapower's own branch model.
+
+    pandapower applies the ratio of the (tapped) rated winding voltages against the bus nominal
+    voltages on the high-voltage side and refers the leakage impedance and the magnetising branch to
+    the tapped low-voltage rating: both scale with k**2, k = vn_lv_kv (tapped) / bus vn_kv on the LV
+    side. PyPSA's ``tap_side=0`` puts the ratio on ``bus0`` with the impedance behind it, which is the
+    same arrangement. Rated voltages equal to the bus voltages give k = 1 and the ratio of the tap
+    changer alone. Parallel units become one transformer of the combined rating, whose per-unit
+    values are those of one unit. The T split must be symmetric, as in PyPSA's T model.
+    """
+    try:
+        from pandapower.build_branch import _calc_r_x_from_dataframe, _calc_tap_from_dataframe, _calc_y_from_dataframe
+    except ImportError as exc:  # internal pandapower API, checked with 3.4.0 to 3.5.4
+        raise ValueError(
+            f"PyPSA export needs pandapower's internal branch functions (pandapower.build_branch), which "
+            f"pandapower {pp.__version__} does not provide; it was checked with pandapower 3.4.0 to 3.5.4.") from exc
+
+    trafo = net.trafo
+    if trafo.empty:
+        return {}
+    for column in ("leakage_resistance_ratio_hv", "leakage_reactance_ratio_hv"):
+        if column in trafo.columns:
+            ratios = trafo[column].dropna().astype(float)
+            asymmetric = ratios[(ratios - 0.5).abs() > 1e-12]
+            if not asymmetric.empty:
+                raise ValueError(
+                    f"PyPSA export does not support transformers with {column} != 0.5 "
+                    f"({', '.join(str(trafo.at[i, 'name']) for i in asymmetric.index)}); PyPSA's T model splits "
+                    "the leakage impedance equally. Refusing instead of changing the model.")
+
+    had_options = "_options" in net
+    previous = net["_options"] if had_options else None
+    net["_options"] = {"calculate_voltage_angles": True, "mode": "pf"}
+    try:
+        vn_trafo_hv, vn_trafo_lv, shift = _calc_tap_from_dataframe(net, trafo)
+    finally:
+        if had_options:
+            net["_options"] = previous
+        else:
+            del net["_options"]
+    vn_bus_hv = net.bus.vn_kv.loc[trafo.hv_bus.values].to_numpy(dtype=float)
+    vn_bus_lv = net.bus.vn_kv.loc[trafo.lv_bus.values].to_numpy(dtype=float)
+    sn_net = float(net.sn_mva)
+    table = net.get("trafo_characteristic_table") if "trafo_characteristic_table" in net else None
+    if table is not None and getattr(table, "empty", True):
+        table = None
+    # On the network base, as pandapower builds the branch: impedance x k**2 / parallel, admittance / k**2 x parallel.
+    r_net, x_net = _calc_r_x_from_dataframe("pf", trafo, vn_bus_lv, vn_trafo_lv, sn_net,
+                                            trafo_characteristic_table=table)
+    g_net, b_net = _calc_y_from_dataframe("pf", trafo, vn_bus_lv, vn_trafo_lv, sn_net)
+    ratio = (vn_trafo_hv / vn_trafo_lv) / (vn_bus_hv / vn_bus_lv)
+
+    parallel = trafo.parallel.fillna(1).astype(float).clip(lower=1.0).to_numpy() if "parallel" in trafo else 1.0
+    s_nom = trafo.sn_mva.astype(float).to_numpy() * parallel
+    out: dict[Any, dict[str, float]] = {}
+    for i, name in enumerate(trafo.index):
+        to_snom = s_nom[i] / sn_net  # per unit on the network base -> per unit on s_nom
+        out[name] = {
+            "s_nom": float(s_nom[i]),
+            "r": float(r_net[i] * to_snom),
+            "x": float(x_net[i] * to_snom),
+            "g": float(g_net[i] / to_snom),
+            "b": float(b_net[i] / to_snom),
+            "tap_ratio": float(ratio[i]),
+            "tap_side": 0,
+            "phase_shift": float(shift[i]),
+        }
+    return out
 
 
 class PypsaImportAdapter(ImportAdapter):

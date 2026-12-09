@@ -570,6 +570,7 @@ Current limits:
 
 - CGMES export/import on very large cases can still show small non-zero deterministic drift after re-import validation
 - PyPSA support is aimed at line-based AC models, not the full PyPSA component space
+- the PyPSA export writes each transformer from pandapower's own branch model: rated winding voltages that differ from the bus nominal voltages and tap changers become `tap_ratio` and `phase_shift` on the high-voltage side, with the impedances referred to the tapped low-voltage rating; parallel units become one transformer of the combined rating; an unequal split of the T model is refused. The ratio, shift and impedances come from internal functions of pandapower's branch model (`pandapower.build_branch`), checked with pandapower 3.4.0 to 3.5.4; with another pandapower version the export stops with an error if they are missing, and the route checks show any change in their results. The PyPSA import maps `tap_ratio` onto the rated voltage of the tapped side and refuses a `tap_ratio` that is not positive
 - broader OpenDSS control semantics are not yet universally signed off
 
 ### Unbalanced routes

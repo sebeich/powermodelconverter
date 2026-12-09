@@ -14922,8 +14922,8 @@
       "export_tool": "opendss",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 1.9748057241411207e-05,
-      "max_voltage_delta_pu": 3.9063195969178224e-05,
+      "slack_delta_mva": 1.974830647870748e-05,
+      "max_voltage_delta_pu": 3.906319596917539e-05,
       "compared_points": 3,
       "notes": "Balanced common-subset interoperability case. Supported elements: one slack source, buses, lines, and constant-power loads.",
       "diagnostic": {
@@ -14941,34 +14941,34 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 1.9748057241411207e-05,
+            "value": 1.974830647870748e-05,
             "tolerance": 0.11,
             "status": "pass",
             "na_reason": null,
             "details": {},
-            "ratio": 0.00017952779310373825
+            "ratio": 0.0001795300588973407
           },
           "dV": {
             "name": "dV",
-            "value": 3.9063195969178224e-05,
+            "value": 3.906319596917539e-05,
             "tolerance": 0.001,
             "status": "pass",
             "na_reason": null,
             "details": {
               "compared_points": 3
             },
-            "ratio": 0.039063195969178226
+            "ratio": 0.03906319596917539
           },
           "dS_br": {
             "name": "dS_br",
-            "value": 1.3595662803013362e-05,
+            "value": 1.3595661846353101e-05,
             "tolerance": 0.0005,
             "status": "pass",
             "na_reason": null,
             "details": {
-              "dS_br": 1.3595662803013362e-05,
-              "dS_br_rel": 6.033818093834763e-07,
-              "dP_loss": 9.145108244013045e-07,
+              "dS_br": 1.3595661846353101e-05,
+              "dS_br_rel": 6.03381766926451e-07,
+              "dP_loss": 9.145102559671159e-07,
               "n_branch_points": 4,
               "n_unmatched_reference": 0,
               "n_unmatched_candidate": 0,
@@ -14985,13 +14985,13 @@
                   4.777191820786356
                 ],
                 "s_candidate_mva": [
-                  22.020199854872626,
-                  4.777205397581785
+                  22.020199854872885,
+                  4.777205397580813
                 ]
               },
               "unmatched_examples": []
             },
-            "ratio": 0.027191325606026724
+            "ratio": 0.0271913236927062
           },
           "dY": {
             "name": "dY",
@@ -15014,7 +15014,7 @@
               ],
               "y_floor": 0.017852421863229214,
               "struct_examples": [],
-              "dY_shunt_rel": 2.4255740745582077e-11,
+              "dY_shunt_rel": 2.400864696030414e-11,
               "dY_shunt_argmax": "b0",
               "comparison_frame": "nodes",
               "dY_zero_rel": null,
@@ -15035,7 +15035,7 @@
           },
           "dY_shunt": {
             "name": "dY_shunt",
-            "value": 2.4255740745582077e-11,
+            "value": 2.400864696030414e-11,
             "tolerance": 2e-09,
             "status": "pass",
             "na_reason": null,
@@ -15043,7 +15043,7 @@
               "dY_shunt_argmax": "b0",
               "n_common_nodes": 3
             },
-            "ratio": 0.012127870372791038
+            "ratio": 0.012004323480152068
           },
           "dY_zero_line": {
             "name": "dY_zero_line",
@@ -15088,46 +15088,46 @@
           "1.0": {
             "dS": {
               "status": "pass",
-              "value": 1.9748057241411207e-05,
+              "value": 1.974830647870748e-05,
               "tolerance": 0.11,
-              "ratio": 0.00017952779310373825,
+              "ratio": 0.0001795300588973407,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 3.9063195969178224e-05,
+              "value": 3.906319596917539e-05,
               "tolerance": 0.001,
-              "ratio": 0.039063195969178226,
+              "ratio": 0.03906319596917539,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 1.3595662803013362e-05,
+              "value": 1.3595661846353101e-05,
               "tolerance": 0.0005,
-              "ratio": 0.027191325606026724,
+              "ratio": 0.0271913236927062,
               "na_reason": null
             }
           },
           "0.25": {
             "dS": {
               "status": "pass",
-              "value": 3.748456866712266e-06,
+              "value": 3.7484508468631346e-06,
               "tolerance": 0.11,
-              "ratio": 3.407688060647515e-05,
+              "ratio": 3.407682588057395e-05,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 9.674070403390169e-06,
+              "value": 9.674070403568437e-06,
               "tolerance": 0.001,
-              "ratio": 0.009674070403390168,
+              "ratio": 0.009674070403568437,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 2.5051228415855222e-06,
+              "value": 2.5051223897698227e-06,
               "tolerance": 0.0005,
-              "ratio": 0.005010245683171044,
+              "ratio": 0.005010244779539645,
               "na_reason": null
             }
           },
@@ -15701,7 +15701,7 @@
       "export_tool": "powermodels",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 6.166721712725442e-07,
+      "slack_delta_mva": 6.166722815628332e-07,
       "max_voltage_delta_pu": 9.345025033198276e-11,
       "compared_points": 3,
       "notes": "Balanced common-subset interoperability case. Supported elements: one slack source, buses, lines, and constant-power loads.",
@@ -15720,12 +15720,12 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 6.166721712725442e-07,
+            "value": 6.166722815628332e-07,
             "tolerance": 0.001,
             "status": "pass",
             "na_reason": null,
             "details": {},
-            "ratio": 0.0006166721712725442
+            "ratio": 0.0006166722815628331
           },
           "dV": {
             "name": "dV",
@@ -15865,9 +15865,9 @@
           "1.0": {
             "dS": {
               "status": "pass",
-              "value": 6.166721712725442e-07,
+              "value": 6.166722815628332e-07,
               "tolerance": 0.001,
-              "ratio": 0.0006166721712725442,
+              "ratio": 0.0006166722815628331,
               "na_reason": null
             },
             "dV": {
@@ -15911,9 +15911,9 @@
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 3.0331541409602005e-12,
+              "value": 3.0672210085253157e-12,
               "tolerance": 0.001,
-              "ratio": 3.0331541409602006e-09,
+              "ratio": 3.0672210085253155e-09,
               "na_reason": null
             },
             "dV": {
@@ -15934,8 +15934,8 @@
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.0006166721712725442,
-            "max_value": 6.166721712725442e-07,
+            "max_ratio": 0.0006166722815628331,
+            "max_value": 6.166722815628332e-07,
             "status": "pass",
             "n_lambda_na": 0
           },
@@ -16512,8 +16512,8 @@
               "n_eliminated_reference": 0,
               "n_eliminated_candidate": 0,
               "dY_argmax": [
-                "b1",
-                "b2"
+                "b2",
+                "b1"
               ],
               "y_floor": 0.028123868276552933,
               "struct_examples": [],
@@ -18117,66 +18117,66 @@
           "0.25": {
             "dS": {
               "status": "pass",
-              "value": 5.77747439638215e-06,
+              "value": 5.7775560264064e-06,
               "tolerance": 0.11,
-              "ratio": 5.2522494512565e-05,
+              "ratio": 5.252323660369455e-05,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 1.2038084989872647e-05,
+              "value": 1.2038084989959266e-05,
               "tolerance": 0.001,
-              "ratio": 0.012038084989872647,
+              "ratio": 0.012038084989959267,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 3.2239401441541067e-06,
+              "value": 3.223941566291716e-06,
               "tolerance": 0.0005,
-              "ratio": 0.006447880288308214,
+              "ratio": 0.006447883132583432,
               "na_reason": null
             }
           },
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 3.921171917416245e-05,
+              "value": 3.921150371155654e-05,
               "tolerance": 0.11,
-              "ratio": 0.0003564701743105677,
+              "ratio": 0.0003564682155596049,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 6.0813347554406684e-05,
+              "value": 6.081334755433392e-05,
               "tolerance": 0.001,
-              "ratio": 0.060813347554406684,
+              "ratio": 0.060813347554333916,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 2.209190608857228e-05,
+              "value": 2.2091903496715054e-05,
               "tolerance": 0.0005,
-              "ratio": 0.04418381217714456,
+              "ratio": 0.04418380699343011,
               "na_reason": null
             }
           }
         },
         "summary": {
           "dS": {
-            "max_ratio": 0.0003564701743105677,
-            "max_value": 3.921171917416245e-05,
+            "max_ratio": 0.0003564682155596049,
+            "max_value": 3.921150371155654e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dV": {
-            "max_ratio": 0.060813347554406684,
-            "max_value": 6.0813347554406684e-05,
+            "max_ratio": 0.060813347554333916,
+            "max_value": 6.081334755433392e-05,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dS_br": {
-            "max_ratio": 0.04418381217714456,
-            "max_value": 2.209190608857228e-05,
+            "max_ratio": 0.04418380699343011,
+            "max_value": 2.2091903496715054e-05,
             "status": "pass",
             "n_lambda_na": 0
           }
@@ -37185,8 +37185,8 @@
       "export_tool": "pypsa",
       "model_type": "balanced",
       "status": "validated",
-      "slack_delta_mva": 6.424041582535993e-09,
-      "max_voltage_delta_pu": 7.692967367025306e-12,
+      "slack_delta_mva": 6.424400218632929e-09,
+      "max_voltage_delta_pu": 7.69308911999901e-12,
       "compared_points": 14,
       "notes": "Pandapower package case14 (shunt capacitor, tap transformers) validated through PyPSA on the supported balanced AC subset.",
       "diagnostic": {
@@ -37265,34 +37265,34 @@
         "checks": {
           "dS": {
             "name": "dS",
-            "value": 6.424041582535993e-09,
+            "value": 6.424400218632929e-09,
             "tolerance": 0.001,
             "status": "pass",
             "na_reason": null,
             "details": {},
-            "ratio": 6.424041582535993e-06
+            "ratio": 6.424400218632929e-06
           },
           "dV": {
             "name": "dV",
-            "value": 7.692967367025306e-12,
+            "value": 7.69308911999901e-12,
             "tolerance": 0.001,
             "status": "pass",
             "na_reason": null,
             "details": {
               "compared_points": 14
             },
-            "ratio": 7.692967367025306e-09
+            "ratio": 7.69308911999901e-09
           },
           "dS_br": {
             "name": "dS_br",
-            "value": 4.715965822739257e-09,
+            "value": 4.716187228580246e-09,
             "tolerance": 1e-05,
             "status": "pass",
             "na_reason": null,
             "details": {
-              "dS_br": 4.715965822739257e-09,
-              "dS_br_rel": 1.6923770642332962e-10,
-              "dP_loss": 7.354223896527401e-10,
+              "dS_br": 4.716187228580246e-09,
+              "dS_br_rel": 1.693048641533275e-10,
+              "dP_loss": 7.354152842253825e-10,
               "n_branch_points": 40,
               "n_unmatched_reference": 0,
               "n_unmatched_candidate": 0,
@@ -37309,32 +37309,32 @@
                   -20.404291683138474
                 ],
                 "s_candidate_mva": [
-                  156.8828905322446,
+                  156.88289053224483,
                   -20.404291684211884
                 ]
               },
               "unmatched_examples": []
             },
-            "ratio": 0.00047159658227392565
+            "ratio": 0.0004716187228580245
           },
           "dY": {
             "name": "dY",
-            "value": 2.393367370956412e-16,
+            "value": 2.339381872537674e-16,
             "tolerance": 1e-10,
             "status": "pass",
             "na_reason": null,
             "details": {
-              "dY_rel": 2.393367370956412e-16,
+              "dY_rel": 2.339381872537674e-16,
               "dY_abs": 7.105427357601002e-15,
               "dY_diag_rel": 2.239047306144698e-16,
-              "dY_offdiag_rel": 2.393367370956412e-16,
+              "dY_offdiag_rel": 2.339381872537674e-16,
               "n_struct": 0,
               "n_common_nodes": 14,
               "n_eliminated_reference": 0,
               "n_eliminated_candidate": 0,
               "dY_argmax": [
-                "4",
-                "9"
+                "13",
+                "6"
               ],
               "y_floor": 4.0058306260218956e-05,
               "struct_examples": [],
@@ -37354,7 +37354,7 @@
                 "rescaled from 1 to hub S_base 100 MVA"
               ]
             },
-            "ratio": 2.393367370956412e-06
+            "ratio": 2.339381872537674e-06
           },
           "dY_shunt": {
             "name": "dY_shunt",
@@ -37411,89 +37411,89 @@
           "1.0": {
             "dS": {
               "status": "pass",
-              "value": 6.424041582535993e-09,
+              "value": 6.424400218632929e-09,
               "tolerance": 0.001,
-              "ratio": 6.424041582535993e-06,
+              "ratio": 6.424400218632929e-06,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 7.692967367025306e-12,
+              "value": 7.69308911999901e-12,
               "tolerance": 0.001,
-              "ratio": 7.692967367025306e-09,
+              "ratio": 7.69308911999901e-09,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 4.715965822739257e-09,
+              "value": 4.716187228580246e-09,
               "tolerance": 1e-05,
-              "ratio": 0.00047159658227392565,
+              "ratio": 0.0004716187228580245,
               "na_reason": null
             }
           },
           "0.25": {
             "dS": {
               "status": "pass",
-              "value": 1.1396824204695929e-09,
+              "value": 1.1396826839339265e-09,
               "tolerance": 0.001,
-              "ratio": 1.1396824204695928e-06,
+              "ratio": 1.1396826839339265e-06,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 3.477998074276712e-12,
+              "value": 3.4780400466940604e-12,
               "tolerance": 0.001,
-              "ratio": 3.477998074276712e-09,
+              "ratio": 3.4780400466940603e-09,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 1.5279120191897498e-09,
+              "value": 1.527789450760948e-09,
               "tolerance": 1e-05,
-              "ratio": 0.00015279120191897497,
+              "ratio": 0.00015277894507609478,
               "na_reason": null
             }
           },
           "1.25": {
             "dS": {
               "status": "pass",
-              "value": 2.7808055628783024e-08,
+              "value": 2.7808111164133712e-08,
               "tolerance": 0.001,
-              "ratio": 2.7808055628783025e-05,
+              "ratio": 2.780811116413371e-05,
               "na_reason": null
             },
             "dV": {
               "status": "pass",
-              "value": 3.506786083858665e-11,
+              "value": 3.506759708739512e-11,
               "tolerance": 0.001,
-              "ratio": 3.5067860838586654e-08,
+              "ratio": 3.506759708739512e-08,
               "na_reason": null
             },
             "dS_br": {
               "status": "pass",
-              "value": 2.0196648799070526e-08,
+              "value": 2.0196732281837223e-08,
               "tolerance": 1e-05,
-              "ratio": 0.0020196648799070526,
+              "ratio": 0.002019673228183722,
               "na_reason": null
             }
           }
         },
         "summary": {
           "dS": {
-            "max_ratio": 2.7808055628783025e-05,
-            "max_value": 2.7808055628783024e-08,
+            "max_ratio": 2.780811116413371e-05,
+            "max_value": 2.7808111164133712e-08,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dV": {
-            "max_ratio": 3.5067860838586654e-08,
-            "max_value": 3.506786083858665e-11,
+            "max_ratio": 3.506759708739512e-08,
+            "max_value": 3.506759708739512e-11,
             "status": "pass",
             "n_lambda_na": 0
           },
           "dS_br": {
-            "max_ratio": 0.0020196648799070526,
-            "max_value": 2.0196648799070526e-08,
+            "max_ratio": 0.002019673228183722,
+            "max_value": 2.0196732281837223e-08,
             "status": "pass",
             "n_lambda_na": 0
           }
